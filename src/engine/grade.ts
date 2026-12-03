@@ -65,3 +65,13 @@ export function gradeChoice(options: ChoiceOption[], multiple: boolean, selected
   const penalty = wrongCount === 0 ? 0 : misses / wrongCount;
   return Math.max(0, hits / correctCount - penalty);
 }
+
+/**
+ * 題目總分：計分步驟（排序、選擇、審查）分數的平均，換成 0～100，四捨五入到小數 2 位。
+ * 沒有計分步驟的題目（例如 CLI 實戰）回傳 null。
+ */
+export function totalScore(stepScores: number[]): number | null {
+  if (stepScores.length === 0) return null;
+  const average = stepScores.reduce((sum, s) => sum + s, 0) / stepScores.length;
+  return Math.round(average * 10000) / 100;
+}
