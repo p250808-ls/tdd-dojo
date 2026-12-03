@@ -55,5 +55,7 @@ export type Db = Kysely<Database>;
 // bigint（int8）回傳字串，numeric 回傳字串：在 store 裡轉成需要的型別
 export function createDb(connectionString: string): Db {
   const pool = new pg.Pool({ connectionString, max: 5, options: "-c timezone=Asia/Taipei" });
+  // 閒置的連線被資料庫切斷（例如資料庫重新啟動）時只記下來，不讓整個服務當掉；下次查詢會重新連線
+  pool.on("error", (error) => console.error("資料庫連線中斷：", error.message));
   return new Kysely<Database>({ dialect: new PostgresDialect({ pool }) });
 }
