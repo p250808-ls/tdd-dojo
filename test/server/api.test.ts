@@ -5,6 +5,7 @@ import { createApp } from "../../src/server/app.js";
 
 const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
 const app = createApp({ exercises });
+const password = exercises.find((e) => e.id === "password-strength")!;
 
 function post(path: string, body: unknown) {
   return app.request(path, {
@@ -30,14 +31,14 @@ describe("GET /api/exercises 題目列表", () => {
     expect(list.map((e) => e.id)).toEqual(exercises.map((e) => e.id));
     expect(list[0]).toEqual({
       id: "password-strength",
-      version: 1,
+      version: password.version,
       title: "密碼強度檢查",
       level: 1,
-      minutes: 20,
+      minutes: password.minutes,
       cli: false,
-      skills: ["拆需求", "邊界值", "一次一小步"],
-      summary: exercises[0]!.summary,
-      stepIds: ["behaviors", "order", "case", "prompt", "review", "next"],
+      skills: password.skills,
+      summary: password.summary,
+      stepIds: password.steps.map((s) => s.id),
     });
     expect(list[4]).toMatchObject({ id: "todo-api-cli", cli: true });
   });
@@ -78,7 +79,7 @@ describe("POST /api/exercises/:id/steps/:stepId/submit 交出一步", () => {
   const path = "/api/exercises/password-strength/steps/prompt/submit";
 
   it("判分並回傳交出後才看得到的內容", async () => {
-    const res = await post(path, { version: 1, answer: { selected: ["red-first"] } });
+    const res = await post(path, { version: password.version, answer: { selected: ["red-first"] } });
     expect(res.status).toBe(200);
     const feedback = (await res.json()) as { score: number; options: { id: string; why: string }[] };
     expect(feedback.score).toBe(1);
@@ -86,7 +87,7 @@ describe("POST /api/exercises/:id/steps/:stepId/submit 交出一步", () => {
   });
 
   it("答案不合理 → 400，並說明原因", async () => {
-    const res = await post(path, { version: 1, answer: { selected: ["vague", "red-first"] } });
+    const res = await post(path, { version: password.version, answer: { selected: ["vague", "red-first"] } });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "單選題只能選一個" });
   });
@@ -107,14 +108,14 @@ describe("POST /api/exercises/:id/steps/:stepId/submit 交出一步", () => {
   });
 
   it("不存在的題目或步驟 → 404", async () => {
-    const body = { version: 1, answer: { selected: ["x"] } };
+    const body = { version: password.version, answer: { selected: ["x"] } };
     expect((await post("/api/exercises/nope/steps/prompt/submit", body)).status).toBe(404);
     expect((await post("/api/exercises/password-strength/steps/nope/submit", body)).status).toBe(404);
   });
 
   it("答案超過 100 KB → 413", async () => {
     const res = await post("/api/exercises/password-strength/steps/behaviors/submit", {
-      version: 1,
+      version: password.version,
       answer: { text: "很長".repeat(60_000) },
     });
     expect(res.status).toBe(413);

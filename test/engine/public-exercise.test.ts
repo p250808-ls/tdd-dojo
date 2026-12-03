@@ -18,7 +18,7 @@ describe("toPublicExercise 拿掉答案", () => {
     const pub = toPublicExercise(passwordExercise, 1) as Record<string, unknown>;
     expect(pub).toMatchObject({
       id: "password-strength",
-      version: 1,
+      version: passwordExercise.version,
       title: "密碼強度檢查",
       requirement: passwordExercise.requirement,
     });
@@ -44,7 +44,8 @@ describe("toPublicExercise 拿掉答案", () => {
 
   it("審查題：保留 AI 的回覆，選項只留 id 和文字", () => {
     const step = stepOf(passwordExercise, 1, "review");
-    expect(step.ai_output).toContain("check_password");
+    const original = passwordExercise.steps.find((s) => s.id === "review")!;
+    expect(step.ai_output).toBe(original.type === "review" ? original.ai_output : "");
     for (const option of step.options as object[]) {
       expect(Object.keys(option).sort()).toEqual(["id", "text"]);
     }

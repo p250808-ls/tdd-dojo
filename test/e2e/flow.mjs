@@ -111,7 +111,7 @@ try {
   console.log("…第 5 步：審查題，勾出 4 個正確的問題 → 100 分");
   await page.locator('[data-step="review"]').waitFor();
   await page.getByText("AI 的回覆", { exact: true }).waitFor();
-  for (const id of ["no-red", "off-by-one", "no-boundary", "missing-rules"]) {
+  for (const id of ["no-red", "no-boundary", "missing-rules", "no-multi"]) {
     await page.locator(`input[value="${id}"]`).check();
   }
   await shot(page, "06-step5");
@@ -120,17 +120,25 @@ try {
   await shot(page, "07-step5-feedback");
   await page.getByRole("button", { name: "下一步 →" }).click();
 
-  // 第 6 步：文字題，然後交卷
-  console.log("…第 6 步：文字題，然後交卷");
+  // 第 6 步：文字題
+  console.log("…第 6 步：文字題");
   await page.locator('[data-step="next"]').waitFor();
   await page.getByLabel("你的答案").fill("先補 8 個字元的測試，看到紅燈再修");
   await submitStep(page);
+  await page.getByRole("button", { name: "下一步 →" }).click();
+
+  // 第 7 步：寫驗收指令，然後交卷
+  console.log("…第 7 步：寫驗收指令，然後交卷");
+  await page.locator('[data-step="verify"]').waitFor();
+  await page.getByLabel("你的答案").fill("你是驗收人員，不要修改任何檔案。請用白話列出所有測試……");
+  await submitStep(page);
+  await shot(page, "08a-verify-feedback");
   await page.getByRole("button", { name: "交卷" }).click();
 
   // 回顧頁
   console.log("…回顧頁");
   await page.getByText(/總分 \d+(\.\d+)? 分/).waitFor();
-  assert.equal(await page.locator(".step-card.review").count(), 6, "回顧頁列出 6 步");
+  assert.equal(await page.locator(".step-card.review").count(), 7, "回顧頁列出 7 步");
   await shot(page, "08-review");
 
   // 回到列表：顯示已交卷
