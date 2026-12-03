@@ -15,4 +15,11 @@
 
 ## 狀態
 
-目前只有規格（階段 0）。規格確認後才開始寫程式，見 `docs/00_總覽.md`「開發階段」。
+階段 1（題目引擎）完成：讀題、格式驗證、判分、送到瀏覽器前拿掉答案。程式在 `src/engine/`，測試在 `test/engine/`。
+
+```bash
+npm install
+npm test               # 執行測試
+npm run check:content  # 檢查題目格式
+npm run check          # 型別檢查＋測試＋題目檢查（CI 也跑這個）
+```

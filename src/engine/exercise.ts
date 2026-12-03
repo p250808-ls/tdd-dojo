@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+z.config(z.locales.zhTW());
+
 /** 題目格式（見 docs/01_題目格式.md） */
 
 const id = z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "只能用小寫英文、數字和連字號");
