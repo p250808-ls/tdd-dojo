@@ -54,6 +54,7 @@ beforeEach(async () => {
     clientConfig: { firebase: { apiKey: "k", authDomain: "d", projectId: "p" } },
     seed: () => 7,
     intro: "# 什麼是 TDD",
+    guide: "# 使用說明",
   });
 });
 
@@ -89,6 +90,12 @@ describe("不用登入的網址", () => {
   it("GET /api/config 回傳前端登入用的設定", async () => {
     const res = await get("/api/config", null);
     expect(await res.json()).toEqual({ firebase: { apiKey: "k", authDomain: "d", projectId: "p" } });
+  });
+});
+
+describe("GET /api/guide 使用說明", () => {
+  it("不用登入也拿得到使用說明（登入前的疑問也要能回答）", async () => {
+    expect(await (await get("/api/guide", null)).json()).toEqual({ markdown: "# 使用說明" });
   });
 });
 

@@ -80,6 +80,7 @@ const enc = encodeURIComponent;
 export const api = {
   me: () => request<Me>("/api/me"),
   intro: () => request<{ markdown: string }>("/api/intro"),
+  guide: () => request<{ markdown: string }>("/api/guide"),
   exercises: () => request<ExerciseSummary[]>("/api/exercises"),
   exercise: (id: string, seed: number) => request<PublicExercise>(`/api/exercises/${enc(id)}?seed=${seed}`),
   peers: (id: string) => request<PeerView>(`/api/exercises/${enc(id)}/peers`),

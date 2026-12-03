@@ -46,6 +46,9 @@ export function LoginPage({ dev, onSignIn }: { dev: boolean; onSignIn: (devEmail
       )}
       {error && <p className="error">{error}</p>}
       <p className="muted small">只有開通的帳號能使用。網站只會記下你的 Email 和 Google 名稱。</p>
+      <p className="small">
+        登入有問題？<a href="#/help">看使用說明與常見問題</a>
+      </p>
     </div>
   );
 }

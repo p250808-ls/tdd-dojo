@@ -5,7 +5,7 @@ import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { AuthError, type VerifyToken } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, introPath, serveWithWeb } from "./serve.js";
+import { emailList, exercisesDir, guidePath, introPath, serveWithWeb } from "./serve.js";
 import { createStore } from "./store.js";
 
 if (process.env.NODE_ENV === "production") {
@@ -24,9 +24,11 @@ const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres@localhost:5
 const adminEmails = emailList(process.env.ADMIN_EMAILS ?? "admin@example.com");
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
+const guide = await readFile(guidePath, "utf8");
 const app = createApp({
   exercises,
   intro,
+  guide,
   store: createStore(createDb(databaseUrl)),
   verifyToken: devVerifier,
   adminEmails,

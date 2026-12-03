@@ -11,7 +11,10 @@
 | [docs/01_題目格式.md](docs/01_題目格式.md) | 題目 YAML 的格式、每種步驟怎麼作答與判分 |
 | [docs/02_畫面流程.md](docs/02_畫面流程.md) | 每個頁面的內容與流程 |
 | [docs/03_資料表.md](docs/03_資料表.md) | Postgres 資料表與存取規則 |
-| [content/exercises/](content/exercises/) | 第一版的 5 題 |
+| [docs/04_管理與維護.md](docs/04_管理與維護.md) | **給管理員**：開通帳號、費用、請 AI 改題目、常見狀況 |
+| [content/guide.md](content/guide.md) | 給使用者的使用說明與常見問題（網站的「說明」頁 `#/help`，登入前也看得到）|
+| [content/tdd-intro.md](content/tdd-intro.md) | 什麼是 TDD（顯示在每題的開始頁）|
+| [content/exercises/](content/exercises/) | 題目（目前 9 題）|
 
 ## 狀態
 

@@ -238,3 +238,20 @@ button.danger { background: var(--red); border-color: var(--red); color: #fff; }
 .tdd-intro h3 { font-size: 0.98rem; margin-top: 1rem; }
 .tdd-intro table { border-collapse: collapse; font-size: 0.92rem; }
 .tdd-intro th, .tdd-intro td { border-bottom: 1px solid var(--line); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }
+
+/* 使用說明、邀請訊息 */
+.guide { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 1.1rem; margin-top: 1rem; color: var(--ink); }
+.guide summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.guide h3 { font-size: 1rem; margin: 1rem 0 0.4rem; }
+.intro .guide p { color: var(--ink); }
+.invite { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-top: 0.8rem; }
+.invite pre { margin: 0; padding: 0.8rem; white-space: pre-wrap; font-family: inherit; font-size: 0.92rem; }
+
+/* 說明頁 */
+.help-page { max-width: 46rem; }
+.help-content { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.4rem 1.4rem 1rem; }
+.help-content h3 { margin-top: 1.4rem; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.help-content h3:first-child { border-top: none; }
+.help-content li { margin-bottom: 0.5rem; }
+.guide-callout { display: block; margin-top: 1rem; padding: 0.8rem 1rem; border-radius: var(--radius); background: var(--accent-soft); color: var(--accent); text-decoration: none; }
+.guide-callout:hover { text-decoration: underline; }

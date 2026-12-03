@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { type AdminProgress, type AllowedEmail, api } from "../api.js";
 import type { ExerciseStatus } from "../../engine/progress.js";
+import { inviteMessage } from "../invite.js";
 import { formatTime, useAsync } from "../useAsync.js";
 import { hrefFor } from "../useRoute.js";
 
@@ -27,6 +28,7 @@ function AllowedSection({ onChange }: { onChange: () => void }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
+  const [invite, setInvite] = useState<string | null>(null);
 
   const refresh = () => {
     setVersion((v) => v + 1);
@@ -39,6 +41,7 @@ function AllowedSection({ onChange }: { onChange: () => void }) {
     try {
       const entry = await api.admin.allow(email);
       setMessage({ ok: true, text: `已開通 ${entry.email}，對方用這個 Google 帳號登入就能使用。` });
+      setInvite(inviteMessage(`${location.origin}/`, entry.email));
       setEmail("");
       refresh();
     } catch (e) {
@@ -51,6 +54,7 @@ function AllowedSection({ onChange }: { onChange: () => void }) {
   const remove = async (target: string) => {
     setBusy(true);
     setMessage(null);
+    setInvite(null);
     try {
       await api.admin.disallow(target);
       setMessage({ ok: true, text: `已移除 ${target}。他的作答紀錄會保留，但不能再登入。` });
@@ -89,6 +93,7 @@ function AllowedSection({ onChange }: { onChange: () => void }) {
         </button>
       </form>
       {message && <p className={message.ok ? "notice" : "error"}>{message.text}</p>}
+      {invite && <InviteBox text={invite} />}
 
       {list.status === "loading" && <p className="muted">載入中…</p>}
       {list.status === "error" && <p className="error">{list.error.message}</p>}
@@ -196,4 +201,25 @@ function StatusCell({ status, stepCount }: { status?: ExerciseStatus; stepCount:
     default:
       return <span className="muted">—</span>;
   }
+}
+
+/** 開通後可以複製、傳給對方的邀請訊息 */
+function InviteBox({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="invite">
+      <div className="starter-head">
+        傳給對方的邀請訊息
+        <button
+          type="button"
+          onClick={() => {
+            void navigator.clipboard.writeText(text).then(() => setCopied(true));
+          }}
+        >
+          {copied ? "已複製 ✓" : "複製"}
+        </button>
+      </div>
+      <pre>{text}</pre>
+    </div>
+  );
 }

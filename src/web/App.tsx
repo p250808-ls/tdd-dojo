@@ -4,6 +4,7 @@ import { type Session, useAuth } from "./auth.js";
 import { AdminPage } from "./pages/AdminPage.js";
 import { ExerciseList } from "./pages/ExerciseList.js";
 import { ExercisePage } from "./pages/ExercisePage.js";
+import { HelpPage } from "./pages/HelpPage.js";
 import { LoginPage } from "./pages/LoginPage.js";
 import { ReviewPage } from "./pages/ReviewPage.js";
 import { useAsync } from "./useAsync.js";
@@ -14,6 +15,8 @@ export function App() {
   const auth = useAuth();
   const [me, setMe] = useState<Me | null>(null);
   const session = auth.status === "signed_in" ? auth.session : null;
+  const route = useRoute();
+  const help = route.page === "help";
 
   return (
     <>
@@ -22,18 +25,18 @@ export function App() {
           TDD 道場
         </a>
         <span className="tagline">拆需求、寫測試、指揮 AI</span>
-        {session && (
-          <nav className="topnav">
-            {me?.isAdmin && <a href={hrefFor({ page: "admin" })}>管理</a>}
-            <SignOutButton session={session} />
-          </nav>
-        )}
+        <nav className="topnav">
+          <a href={hrefFor({ page: "help" })}>說明</a>
+          {session && me?.isAdmin && <a href={hrefFor({ page: "admin" })}>管理</a>}
+          {session && <SignOutButton session={session} />}
+        </nav>
       </header>
       <main>
         {auth.status === "loading" && <p className="muted">載入中…</p>}
         {auth.status === "error" && <p className="error">{auth.message}</p>}
-        {auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} />}
-        {session && <SignedIn session={session} onMe={setMe} />}
+        {help && auth.status !== "loading" && <HelpPage signedIn={session !== null} />}
+        {!help && auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} />}
+        {!help && session && <SignedIn session={session} onMe={setMe} />}
       </main>
     </>
   );
@@ -77,6 +80,9 @@ function SignedIn({ session, onMe }: { session: Session; onMe: (me: Me | null) =
         <button type="button" onClick={() => void session.signOut()}>
           換一個帳號登入
         </button>
+        <p className="small">
+          <a href="#/help">看使用說明與常見問題</a>
+        </p>
       </div>
     );
   }

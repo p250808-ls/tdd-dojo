@@ -7,6 +7,7 @@ import type { Hono } from "hono";
 const root = join(import.meta.dirname, "../..");
 export const exercisesDir = join(root, "content/exercises");
 export const introPath = join(root, "content/tdd-intro.md");
+export const guidePath = join(root, "content/guide.md");
 
 /** 加上打包好的網頁（dist/web）並開始提供服務 */
 export function serveWithWeb<E extends object>(app: Hono<E>, label: string): void {

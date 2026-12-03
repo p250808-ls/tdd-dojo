@@ -98,9 +98,15 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
+  // 登入前就看得到說明
+  console.log("…登入前看說明");
+  await page.goto(BASE);
+  await page.getByRole("link", { name: "看使用說明與常見問題" }).click();
+  await page.getByRole("heading", { name: "常見問題", exact: true }).waitFor();
+  await page.getByRole("link", { name: "← 回登入頁" }).click();
+
   // 沒開通的帳號進不來
   console.log("…沒開通的帳號進不來");
-  await page.goto(BASE);
   await login(page, "eve@example.com");
   await page.getByText("尚未開通").waitFor();
   await shot(page, "00-not-allowed");
@@ -110,6 +116,13 @@ try {
   // 登入後看到題目列表
   console.log("…登入後看到題目列表");
   await login(page, "amy@example.com");
+  await page.getByText("密碼強度檢查").waitFor();
+  // 第一次使用：提示看說明頁
+  await page.locator(".guide-callout").click();
+  await page.getByRole("heading", { name: "使用說明與常見問題" }).waitFor();
+  await page.getByRole("heading", { name: "常見問題", exact: true }).waitFor();
+  await shot(page, "01a-help");
+  await page.getByRole("link", { name: "← 題目列表" }).click();
   await page.getByText("密碼強度檢查").waitFor();
   const total = (await (await fetch(`${BASE}/api/exercises`, { headers: { authorization: "Bearer dev:amy@example.com" } })).json()).length;
   assert.equal(await page.locator(".card").count(), total, "題目列表列出所有題目");
@@ -230,6 +243,8 @@ try {
   await page.getByLabel("要開通的 Email").fill("cat@example.com");
   await page.getByRole("button", { name: "加入" }).click();
   await page.getByText("已開通 cat@example.com").waitFor();
+  await page.getByText("傳給對方的邀請訊息").waitFor();
+  await page.locator(".invite pre").getByText(/帳號是：cat@example\.com/).waitFor();
   await page.locator('li[data-email="bob@example.com"]').getByRole("button", { name: "移除…" }).click();
   await page.locator('li[data-email="bob@example.com"]').getByRole("button", { name: "移除", exact: true }).click();
   await page.getByText("已移除 bob@example.com").waitFor();

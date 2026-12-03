@@ -32,6 +32,8 @@ export interface AppOptions {
   seed?: () => number;
   /** 共用的「什麼是 TDD」說明（Markdown，content/tdd-intro.md） */
   intro: string;
+  /** 給使用者的使用說明（Markdown，content/guide.md） */
+  guide: string;
 }
 
 interface Me {
@@ -76,6 +78,8 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.get("/api/health", (c) => c.json({ ok: true }));
   app.get("/api/config", (c) => c.json(options.clientConfig));
+  // 使用說明不用登入：登入前的疑問（怎麼登入、為什麼進不去）也要能回答
+  app.get("/api/guide", (c) => c.json({ markdown: options.guide }));
 
   // 以下都要登入，而且在白名單（或是管理員）
   app.use("/api/*", async (c, next) => {

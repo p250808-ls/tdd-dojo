@@ -18,6 +18,7 @@ export function ExerciseList({ progress, name }: { progress: Progress; name: str
           每一題都是一段真實的需求。你要找出要驗證的行為、排出測試的順序、下指令給 AI，
           再檢查 AI 交回來的成果。不用寫程式，練的是思考。
         </p>
+        <Guide open={!progress.attempts.some((a) => a.status === "submitted")} />
       </section>
       <ul className="cards">
         {state.data.map((e) => (
@@ -65,5 +66,15 @@ function ExerciseCard({ exercise, progress }: { exercise: ExerciseSummary; progr
         </div>
       </a>
     </li>
+  );
+}
+
+/** 還沒交過任何一題的人：提示先看使用說明 */
+function Guide({ open }: { open: boolean }) {
+  if (!open) return null;
+  return (
+    <a className="guide-callout" href={hrefFor({ page: "help" })}>
+      <strong>第一次使用？</strong> 先看「使用說明與常見問題」：怎麼作答、交出後能不能改、怎麼看別人的答案 →
+    </a>
   );
 }
