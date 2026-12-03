@@ -1,8 +1,27 @@
-import type { Selectable, Transaction } from "kysely";
+import { type Selectable, type Transaction, sql } from "kysely";
+import { z } from "zod";
 import { type Attempt, type ExerciseRef, type Progress, ProgressError, type StepRecord } from "../engine/progress.js";
 import type { StepFeedback } from "../engine/submit.js";
 import type { AuthUser } from "./auth.js";
 import type { Database, Db } from "./db.js";
+
+/** 備份檔格式不對，或資料庫不是空的 */
+export class BackupError extends Error {}
+
+/** 備份的資料表（依外鍵順序）和排序方式 */
+const BACKUP_TABLES = [
+  ["allowed_emails", "t.email"],
+  ["users", "t.id"],
+  ["attempts", "t.id"],
+  ["step_answers", "t.attempt_id, t.step_id"],
+] as const;
+
+const rowList = z.array(z.record(z.string(), z.unknown()));
+const backupSchema = z.object({
+  format: z.literal("tdd-dojo-backup"),
+  version: z.literal(1),
+  tables: z.object({ allowed_emails: rowList, users: rowList, attempts: rowList, step_answers: rowList }),
+});
 
 /** 找不到資料，或不是自己的（不讓人知道別人的作答存在） */
 export class NotFoundError extends Error {}
@@ -18,6 +37,19 @@ export interface UserProgress {
   email: string;
   lastLoginAt: string;
   progress: Progress;
+}
+
+/** 備份檔：每個資料表的所有資料列（時間是 ISO 字串）*/
+export interface Backup {
+  format: "tdd-dojo-backup";
+  version: 1;
+  exportedAt: string;
+  tables: {
+    allowed_emails: Record<string, unknown>[];
+    users: Record<string, unknown>[];
+    attempts: Record<string, unknown>[];
+    step_answers: Record<string, unknown>[];
+  };
 }
 
 export interface Peer {
@@ -195,6 +227,42 @@ export function createStore(db: Db) {
         lastLoginAt: u.last_login_at.toISOString(),
         progress: { version: 1, attempts: attempts.filter((_, i) => rows[i]!.user_id === u.id) },
       }));
+    },
+
+    /** 備份：匯出全部資料表 */
+    async exportAll(): Promise<Backup> {
+      const tables = {} as Backup["tables"];
+      for (const [name, order] of BACKUP_TABLES) {
+        const result = await sql<{ rows: Record<string, unknown>[] }>`
+          select coalesce(jsonb_agg(to_jsonb(t) order by ${sql.raw(order)}), '[]'::jsonb) as rows
+          from ${sql.table(name)} t`.execute(db);
+        tables[name] = result.rows[0]!.rows;
+      }
+      return { format: "tdd-dojo-backup", version: 1, exportedAt: new Date().toISOString(), tables };
+    },
+
+    /** 還原：只能還原到空的資料庫 */
+    async importAll(data: unknown): Promise<void> {
+      const parsed = backupSchema.safeParse(data);
+      if (!parsed.success) throw new BackupError("不是 tdd-dojo 的備份檔");
+      const backup = parsed.data;
+      await db.transaction().execute(async (tx) => {
+        for (const [name] of BACKUP_TABLES) {
+          const count = await sql<{ n: string }>`select count(*) as n from ${sql.table(name)}`.execute(tx);
+          if (Number(count.rows[0]!.n) > 0) throw new BackupError("資料庫不是空的，為了不覆蓋現有資料，拒絕還原");
+        }
+        // 依外鍵順序寫入；identity 欄位照備份裡的 id
+        for (const [name] of BACKUP_TABLES) {
+          const rows = JSON.stringify(backup.tables[name]);
+          await sql`insert into ${sql.table(name)} overriding system value
+            select * from jsonb_populate_recordset(null::${sql.table(name)}, ${rows}::jsonb)`.execute(tx);
+        }
+        // 讓之後新增的 id 接在還原的資料後面
+        for (const name of ["users", "attempts"]) {
+          await sql`select setval(pg_get_serial_sequence(${name}, 'id'),
+            coalesce((select max(id) from ${sql.table(name)}), 0) + 1, false)`.execute(tx);
+        }
+      });
     },
   };
 }

@@ -171,3 +171,57 @@ describe("管理：每個人的進度", () => {
     expect(bobId).not.toBe(amyId);
   });
 });
+
+describe("備份：匯出與還原", () => {
+  it("匯出全部資料表；還原到空的資料庫後，內容一模一樣", async () => {
+    const s = store();
+    await s.allow("amy@example.com", "boss@example.com");
+    const amyId = await s.login(amy);
+    await finishOnce(amyId);
+    await s.start(amyId, { ...ex, id: "other" }, 9);
+
+    const backup = await s.exportAll();
+    expect(backup.format).toBe("tdd-dojo-backup");
+    expect(backup.version).toBe(1);
+    expect(backup.tables.users).toHaveLength(1);
+    expect(backup.tables.attempts).toHaveLength(2);
+    expect(backup.tables.step_answers).toHaveLength(2);
+    const json = JSON.parse(JSON.stringify(backup));
+
+    await testDb.db().deleteFrom("step_answers").execute();
+    await testDb.db().deleteFrom("attempts").execute();
+    await testDb.db().deleteFrom("users").execute();
+    await testDb.db().deleteFrom("allowed_emails").execute();
+
+    await s.importAll(json);
+    const again = await s.exportAll();
+    expect(again.tables).toEqual(backup.tables);
+    expect(await s.progress(amyId)).toEqual(await s.progress(amyId));
+    expect((await s.progress(amyId)).attempts.map((a) => a.status)).toEqual(["submitted", "in_progress"]);
+  });
+
+  it("還原後新增資料，id 不會和還原的資料撞號", async () => {
+    const s = store();
+    const amyId = await s.login(amy);
+    await s.start(amyId, ex, 1);
+    const backup = JSON.parse(JSON.stringify(await s.exportAll()));
+    await testDb.db().deleteFrom("attempts").execute();
+    await testDb.db().deleteFrom("users").execute();
+    await s.importAll(backup);
+    const bobId = await s.login(bob);
+    expect(Number(bobId)).toBeGreaterThan(Number(amyId));
+    const b = await s.start(bobId, ex, 2);
+    expect(b.id).not.toBe(backup.tables.attempts[0].id);
+  });
+
+  it("資料庫不是空的 → 拒絕還原，不動任何資料", async () => {
+    const s = store();
+    await s.login(amy);
+    const backup = JSON.parse(JSON.stringify(await s.exportAll()));
+    await expect(s.importAll(backup)).rejects.toThrow("資料庫不是空的");
+  });
+
+  it("不是備份檔 → 拒絕", async () => {
+    await expect(store().importAll({ hello: 1 })).rejects.toThrow("不是 tdd-dojo 的備份檔");
+  });
+});

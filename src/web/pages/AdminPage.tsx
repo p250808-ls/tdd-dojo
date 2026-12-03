@@ -17,6 +17,7 @@ export function AdminPage() {
       <h1>管理</h1>
       <AllowedSection onChange={reload} />
       <ProgressSection version={version} />
+      <BackupSection />
     </div>
   );
 }
@@ -221,5 +222,41 @@ function InviteBox({ text }: { text: string }) {
       </div>
       <pre>{text}</pre>
     </div>
+  );
+}
+
+function BackupSection() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const download = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const { filename, blob } = await api.admin.backup();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+      setMessage({ ok: true, text: `已下載 ${filename}，請存在安全的地方（裡面有大家的 Email 和答案）。` });
+    } catch (e) {
+      setMessage({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="admin-section">
+      <h2>資料備份</h2>
+      <p className="muted">
+        每週日凌晨會自動備份一次，存在 GitHub（保留 90 天）。重要的時候（例如課程結束、大改題目之前）也可以手動下載一份。
+        還原的方法見 <code>docs/04_管理與維護.md</code>。
+      </p>
+      <button type="button" className="primary" disabled={busy} onClick={() => void download()}>
+        {busy ? "準備中…" : "下載備份"}
+      </button>
+      {message && <p className={message.ok ? "notice" : "error"}>{message.text}</p>}
+    </section>
   );
 }

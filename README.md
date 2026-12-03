@@ -41,4 +41,6 @@ npm run check:content  # 檢查題目格式
 npm run check          # 型別檢查＋測試＋題目檢查（CI 也跑這個）
 ```
 
+備份與還原見 `docs/04_管理與維護.md` 第七節（`npm run db:restore -- <備份檔>`）。
+
 正式環境需要的變數見 `.env.example`；`npm start` 會先用 dbmate 套用 migration 再啟動。

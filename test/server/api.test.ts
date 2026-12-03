@@ -55,6 +55,7 @@ beforeEach(async () => {
     seed: () => 7,
     intro: "# 什麼是 TDD",
     guide: "# 使用說明",
+    backupToken: "secret-backup-token-0123456789",
   });
 });
 
@@ -375,5 +376,43 @@ describe("管理 API", () => {
     expect(byName.Amy!.statuses["password-strength"]).toEqual({ state: "not_started" });
     expect(byName.Bob).toMatchObject({ allowed: false });
     expect(byName.Boss).toMatchObject({ allowed: true, isAdmin: true });
+  });
+});
+
+describe("備份", () => {
+  it("管理員下載備份：JSON 附檔，檔名有日期", async () => {
+    await finishDemo(AMY);
+    const res = await get("/api/admin/backup", ADMIN);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="tdd-dojo-backup-\d{8}-\d{4}\.json"$/);
+    const backup = (await res.json()) as { format: string; tables: { attempts: unknown[] } };
+    expect(backup.format).toBe("tdd-dojo-backup");
+    expect(backup.tables.attempts).toHaveLength(1);
+  });
+
+  it("不是管理員 → 403", async () => {
+    expect((await get("/api/admin/backup")).status).toBe(403);
+  });
+
+  it("自動備份用備份密碼：對 → 200；錯或沒給 → 401", async () => {
+    const backup = (token?: string) =>
+      app.request("/api/backup", { headers: token ? { "x-backup-token": token } : {} });
+    expect((await backup("secret-backup-token-0123456789")).status).toBe(200);
+    expect((await backup("wrong")).status).toBe(401);
+    expect((await backup()).status).toBe(401);
+  });
+
+  it("沒有設定備份密碼 → 自動備份的網址不存在", async () => {
+    const noToken = createApp({
+      exercises,
+      store: createStore(testDb.db()),
+      verifyToken,
+      adminEmails: [],
+      clientConfig: {},
+      intro: "",
+      guide: "",
+    });
+    const res = await noToken.request("/api/backup", { headers: { "x-backup-token": "" } });
+    expect(res.status).toBe(404);
   });
 });

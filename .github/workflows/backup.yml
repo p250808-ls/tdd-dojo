@@ -1,0 +1,31 @@
+name: backup
+# 每週日 03:17（台灣時間）自動下載一份資料庫備份，存成這個 repo 的 Actions artifact，保留 90 天。
+# 需要 repo secret：BACKUP_TOKEN（和 Railway 服務 web 的 BACKUP_TOKEN 相同）
+on:
+  schedule:
+    - cron: "17 19 * * 6" # UTC 週六 19:17 = 台灣週日 03:17
+  workflow_dispatch: # 也可以在 GitHub 的 Actions 頁面手動執行
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 下載備份
+        env:
+          BACKUP_TOKEN: ${{ secrets.BACKUP_TOKEN }}
+          SITE: https://web-production-7cbd4f8a.up.railway.app
+        run: |
+          name="tdd-dojo-backup-$(TZ=Asia/Taipei date +%Y%m%d-%H%M).json"
+          # 服務可能在休眠，第一次請求會比較慢，失敗就重試
+          for i in 1 2 3 4 5; do
+            if curl -sSf --max-time 120 -H "x-backup-token: $BACKUP_TOKEN" "$SITE/api/backup" -o "$name"; then break; fi
+            echo "第 $i 次失敗，30 秒後重試"; sleep 30
+          done
+          jq -e '.format == "tdd-dojo-backup"' "$name" > /dev/null
+          jq -r '"使用者 \(.tables.users | length) 位、作答 \(.tables.attempts | length) 次"' "$name"
+          echo "BACKUP_FILE=$name" >> "$GITHUB_ENV"
+      - name: 保存
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.BACKUP_FILE }}
+          path: ${{ env.BACKUP_FILE }}
+          retention-days: 90

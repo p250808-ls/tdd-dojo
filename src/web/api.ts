@@ -101,5 +101,15 @@ export const api = {
     allow: (email: string) => request<AllowedEmail>("/api/admin/allowed", { method: "POST", body: { email } }),
     disallow: (email: string) => request<{ ok: true }>(`/api/admin/allowed/${enc(email)}`, { method: "DELETE" }),
     progress: () => request<AdminProgress>("/api/admin/progress"),
+    /** 下載備份檔：回傳檔名和內容 */
+    backup: async (): Promise<{ filename: string; blob: Blob }> => {
+      const res = await fetch("/api/admin/backup", { headers: { authorization: `Bearer ${await getToken()}` } });
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new ApiError(res.status, body.error ?? `下載失敗（${res.status}）`);
+      }
+      const filename = res.headers.get("content-disposition")?.match(/filename="(.+)"/)?.[1] ?? "tdd-dojo-backup.json";
+      return { filename, blob: await res.blob() };
+    },
   },
 };

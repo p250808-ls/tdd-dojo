@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
@@ -16,7 +17,7 @@ import {
 } from "../engine/index.js";
 import { AuthError, type VerifyToken } from "./auth.js";
 import { peerView } from "./peers.js";
-import { NotFoundError, type Store } from "./store.js";
+import { type Backup, BackupError, NotFoundError, type Store } from "./store.js";
 
 const MAX_BODY_BYTES = 100 * 1024;
 
@@ -34,6 +35,8 @@ export interface AppOptions {
   intro: string;
   /** 給使用者的使用說明（Markdown，content/guide.md） */
   guide: string;
+  /** 自動備份用的密碼（Railway 的 BACKUP_TOKEN）；沒設定就不開放 /api/backup */
+  backupToken?: string;
 }
 
 interface Me {
@@ -69,7 +72,7 @@ export function createApp(options: AppOptions): Hono<Env> {
   const app = new Hono<Env>();
 
   app.onError((error, c) => {
-    if (error instanceof BadRequest || error instanceof AnswerError) return c.json({ error: error.message }, 400);
+    if (error instanceof BadRequest || error instanceof AnswerError || error instanceof BackupError) return c.json({ error: error.message }, 400);
     if (error instanceof NotFoundError) return c.json({ error: error.message }, 404);
     if (error instanceof ProgressError) return c.json({ error: error.message }, 409);
     console.error("API 錯誤：", error instanceof Error ? error.message : error);
@@ -80,6 +83,15 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.get("/api/config", (c) => c.json(options.clientConfig));
   // 使用說明不用登入：登入前的疑問（怎麼登入、為什麼進不去）也要能回答
   app.get("/api/guide", (c) => c.json({ markdown: options.guide }));
+
+  // 自動備份（GitHub Actions 每週呼叫）：用備份密碼，不用登入
+  app.get("/api/backup", async (c) => {
+    if (!options.backupToken) return c.json({ error: "找不到" }, 404);
+    if (!sameSecret(c.req.header("x-backup-token") ?? "", options.backupToken)) {
+      return c.json({ error: "備份密碼不對" }, 401);
+    }
+    return sendBackup(c, await store.exportAll());
+  });
 
   // 以下都要登入，而且在白名單（或是管理員）
   app.use("/api/*", async (c, next) => {
@@ -202,6 +214,8 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.get("/api/admin/allowed", async (c) => c.json(await store.allowedEmails()));
 
+  app.get("/api/admin/backup", async (c) => sendBackup(c, await store.exportAll()));
+
   app.post("/api/admin/allowed", async (c) => {
     const { email } = await parseBody(c, emailBody, "Email 格式不對");
     const added = await store.allow(email, c.get("me").email);
@@ -241,4 +255,32 @@ async function parseBody<T>(c: Context<Env>, schema: z.ZodType<T>, message: stri
   const body = schema.safeParse(json);
   if (!body.success) throw new BadRequest(message);
   return body.data;
+}
+
+/** 備份檔下載：檔名用台灣時間，例如 tdd-dojo-backup-20261204-0315.json */
+function sendBackup(c: Context, backup: Backup) {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(new Date(backup.exportedAt))
+      .map((p) => [p.type, p.value]),
+  );
+  const name = `tdd-dojo-backup-${parts.year}${parts.month}${parts.day}-${parts.hour}${parts.minute}.json`;
+  console.log(`備份：${backup.tables.users.length} 位使用者、${backup.tables.attempts.length} 次作答`);
+  c.header("content-disposition", `attachment; filename="${name}"`);
+  return c.json(backup);
+}
+
+/** 比對密碼，花的時間和內容無關（避免被逐字猜出來） */
+function sameSecret(given: string, expected: string): boolean {
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
 }

@@ -18,6 +18,13 @@ const env = process.env as Record<(typeof required)[number], string>;
 const adminEmails = emailList(process.env.ADMIN_EMAILS);
 if (adminEmails.length === 0) console.warn("提醒：沒有設定 ADMIN_EMAILS，目前沒有管理員");
 
+const backupToken = process.env.BACKUP_TOKEN;
+if (backupToken && backupToken.length < 24) {
+  console.error("BACKUP_TOKEN 太短（至少 24 個字元）");
+  process.exit(1);
+}
+if (!backupToken) console.warn("提醒：沒有設定 BACKUP_TOKEN，每週自動備份不會運作");
+
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
 const guide = await readFile(guidePath, "utf8");
@@ -25,6 +32,7 @@ const app = createApp({
   exercises,
   intro,
   guide,
+  backupToken,
   store: createStore(createDb(env.DATABASE_URL)),
   verifyToken: firebaseVerifier(env.FIREBASE_PROJECT_ID),
   adminEmails,

@@ -250,6 +250,9 @@ try {
   await page.getByText("已移除 bob@example.com").waitFor();
   await page.locator('tr[data-email="bob@example.com"]').getByText("已移除").waitFor();
   await shot(page, "10-admin");
+  const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "下載備份" }).click()]);
+  assert.match(download.suggestedFilename(), /^tdd-dojo-backup-\d{8}-\d{4}\.json$/, "備份檔名");
+  await page.getByText(/已下載 tdd-dojo-backup-/).waitFor();
   const bobMe = await fetch(`${BASE}/api/me`, { headers: { authorization: "Bearer dev:bob@example.com" } });
   assert.equal(bobMe.status, 403, "移除後 Bob 不能再使用");
 
