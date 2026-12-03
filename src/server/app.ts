@@ -28,7 +28,7 @@ export function createApp(options: { exercises: Exercise[] }): Hono {
         cli: e.cli ?? false,
         skills: e.skills,
         summary: e.summary,
-        stepCount: e.steps.length,
+        stepIds: e.steps.map((s) => s.id),
       })),
     ),
   );

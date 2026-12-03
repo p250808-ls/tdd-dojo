@@ -15,11 +15,15 @@
 
 ## 狀態
 
-階段 1（題目引擎）完成：讀題、格式驗證、判分、送到瀏覽器前拿掉答案。程式在 `src/engine/`，測試在 `test/engine/`。
+- 階段 1（題目引擎）完成：讀題、格式驗證、判分、送到瀏覽器前拿掉答案（`src/engine/`）
+- 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁；進度先存在瀏覽器（`src/server/`、`src/web/`）
 
 ```bash
 npm install
-npm test               # 執行測試
+npm run dev            # 本機開發：http://localhost:5173（API 在 8787）
+npm run build && npm start   # 正式模式：http://localhost:8787
+npm test               # 單元測試
+npm run e2e            # 瀏覽器端到端測試（需要 Playwright）
 npm run check:content  # 檢查題目格式
 npm run check          # 型別檢查＋測試＋題目檢查（CI 也跑這個）
 ```

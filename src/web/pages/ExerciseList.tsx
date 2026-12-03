@@ -1,0 +1,69 @@
+import { type ExerciseSummary, fetchExercises } from "../api.js";
+import { exerciseStatus, type Progress } from "../progress.js";
+import { useAsync, formatTime } from "../useAsync.js";
+import { hrefFor } from "../useRoute.js";
+
+const LEVELS = ["", "入門", "進階", "挑戰"];
+
+export function ExerciseList({ progress }: { progress: Progress }) {
+  const state = useAsync(fetchExercises, []);
+  if (state.status === "loading") return <p className="muted">載入中…</p>;
+  if (state.status === "error") return <p className="error">{state.error.message}</p>;
+
+  return (
+    <div className="list-page">
+      <section className="intro">
+        <h1>用 TDD 的方式思考，再交給 AI 實作</h1>
+        <p>
+          每一題都是一段真實的需求。你要找出要驗證的行為、排出測試的順序、下指令給 AI，
+          再檢查 AI 交回來的成果。不用寫程式，練的是思考。
+        </p>
+      </section>
+      <ul className="cards">
+        {state.data.map((e) => (
+          <ExerciseCard key={e.id} exercise={e} progress={progress} />
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function ExerciseCard({ exercise, progress }: { exercise: ExerciseSummary; progress: Progress }) {
+  const status = exerciseStatus(progress, exercise);
+  const href =
+    status.state === "submitted" ? hrefFor({ page: "review", id: exercise.id }) : hrefFor({ page: "exercise", id: exercise.id });
+  return (
+    <li className="card">
+      <a href={href} className="card-link" data-exercise={exercise.id}>
+        <div className="card-meta">
+          <span className={`level level-${exercise.level}`}>{LEVELS[exercise.level]}</span>
+          <span className="muted">約 {exercise.minutes} 分鐘 · {exercise.stepIds.length} 步</span>
+          {exercise.cli && <span className="cli-badge">進階：需要 Claude Code</span>}
+        </div>
+        <h2>{exercise.title}</h2>
+        <p>{exercise.summary}</p>
+        <div className="skills">
+          {exercise.skills.map((s) => (
+            <span key={s} className="skill">
+              {s}
+            </span>
+          ))}
+        </div>
+        <div className="card-status">
+          {status.state === "not_started" && <span className="muted">尚未開始</span>}
+          {status.state === "in_progress" && (
+            <span className="status-progress">
+              作答中：第 {status.stepIndex + 1}／{exercise.stepIds.length} 步
+            </span>
+          )}
+          {status.state === "outdated" && <span className="status-outdated">題目已更新，請重新開始</span>}
+          {status.state === "submitted" && (
+            <span className="status-done">
+              已交卷 · {status.score === null ? "自評題" : `${status.score} 分`} · {formatTime(status.submittedAt)}
+            </span>
+          )}
+        </div>
+      </a>
+    </li>
+  );
+}

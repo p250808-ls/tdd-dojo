@@ -23,7 +23,7 @@ describe("GET /api/health", () => {
 });
 
 describe("GET /api/exercises 題目列表", () => {
-  it("依順序列出每題的摘要和步驟數，不含步驟內容", async () => {
+  it("依順序列出每題的摘要和步驟 id，不含步驟內容", async () => {
     const res = await app.request("/api/exercises");
     expect(res.status).toBe(200);
     const list = (await res.json()) as Record<string, unknown>[];
@@ -37,7 +37,7 @@ describe("GET /api/exercises 題目列表", () => {
       cli: false,
       skills: ["拆需求", "邊界值", "一次一小步"],
       summary: exercises[0]!.summary,
-      stepCount: 6,
+      stepIds: ["behaviors", "order", "case", "prompt", "review", "next"],
     });
     expect(list[4]).toMatchObject({ id: "todo-api-cli", cli: true });
   });
