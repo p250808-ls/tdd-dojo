@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Step } from "./exercise.js";
+import { AnswerError } from "./answer-error.js";
 import { gradeChoice, gradeOrder } from "./grade.js";
 
 const nonBlank = z.string().refine((s) => s.trim() !== "");
@@ -21,7 +22,7 @@ export type StepFeedback =
 /** 交出一步：驗證答案格式、判分，回傳交出後才看得到的內容 */
 export function submitStep(step: Step, answer: unknown): StepFeedback {
   const parsed = answerSchemas[step.type].safeParse(answer);
-  if (!parsed.success) throw new Error("答案格式不正確");
+  if (!parsed.success) throw new AnswerError("答案格式不正確");
   const data = parsed.data as Record<string, unknown>;
 
   switch (step.type) {

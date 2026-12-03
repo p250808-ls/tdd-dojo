@@ -1,3 +1,4 @@
+import { AnswerError } from "./answer-error.js";
 export interface OrderRule {
   before: string;
   after: string;
@@ -31,7 +32,7 @@ function assertPermutation(itemIds: string[], answer: string[]): void {
     answer.length === itemIds.length &&
     given.size === answer.length &&
     answer.every((id) => expected.has(id));
-  if (!same) throw new Error("答案必須剛好包含每個項目一次");
+  if (!same) throw new AnswerError("答案必須剛好包含每個項目一次");
 }
 
 export interface ChoiceOption {
@@ -48,13 +49,13 @@ export function gradeChoice(options: ChoiceOption[], multiple: boolean, selected
   const byId = new Map(options.map((o) => [o.id, o]));
   const seen = new Set<string>();
   for (const id of selected) {
-    if (!byId.has(id)) throw new Error(`選項不存在：${id}`);
-    if (seen.has(id)) throw new Error(`選項重複：${id}`);
+    if (!byId.has(id)) throw new AnswerError(`選項不存在：${id}`);
+    if (seen.has(id)) throw new AnswerError(`選項重複：${id}`);
     seen.add(id);
   }
 
   if (!multiple) {
-    if (selected.length !== 1) throw new Error("單選題只能選一個");
+    if (selected.length !== 1) throw new AnswerError("單選題只能選一個");
     return byId.get(selected[0]!)!.correct ? 1 : 0;
   }
 

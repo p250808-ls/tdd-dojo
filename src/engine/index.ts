@@ -1,3 +1,4 @@
+export { AnswerError } from "./answer-error.js";
 export { type Exercise, ExerciseError, parseExercise, type Step } from "./exercise.js";
 export { gradeChoice, gradeOrder, totalScore } from "./grade.js";
 export { loadExercises } from "./load.js";

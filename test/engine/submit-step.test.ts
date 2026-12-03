@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Step } from "../../src/engine/exercise.js";
 import { submitStep } from "../../src/engine/submit.js";
+import { AnswerError } from "../../src/engine/answer-error.js";
 
 const textStep: Step = {
   id: "t",
@@ -125,5 +126,16 @@ describe("submitStep 答案格式不符合步驟種類", () => {
     ["多了不認得的欄位", textStep, { text: "答案", extra: 1 }],
   ])("%s → 拒絕", (_name, step, answer) => {
     expect(() => submitStep(step, answer)).toThrow("答案格式不正確");
+  });
+});
+
+describe("submitStep 錯誤種類", () => {
+  it.each([
+    ["格式錯誤", textStep, { order: [] }],
+    ["排序答案少了項目", orderStep, { order: ["a"] }],
+    ["選了不存在的選項", choiceStep, { selected: ["zzz"] }],
+    ["單選題選了兩個", choiceStep, { selected: ["x", "y"] }],
+  ])("%s → 丟出 AnswerError，讓後端知道是使用者的答案有問題", (_name, step, answer) => {
+    expect(() => submitStep(step, answer)).toThrow(AnswerError);
   });
 });
