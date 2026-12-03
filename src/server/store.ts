@@ -7,6 +7,19 @@ import type { Database, Db } from "./db.js";
 /** 找不到資料，或不是自己的（不讓人知道別人的作答存在） */
 export class NotFoundError extends Error {}
 
+export interface AllowedEmail {
+  email: string;
+  addedBy: string;
+  createdAt: string;
+}
+
+export interface UserProgress {
+  name: string;
+  email: string;
+  lastLoginAt: string;
+  progress: Progress;
+}
+
 export interface Peer {
   name: string;
   attempt: Attempt;
@@ -142,6 +155,46 @@ export function createStore(db: Db) {
       }
       const attempts = await withSteps(db, latest);
       return latest.map((row, i) => ({ name: names.get(row.user_id) ?? "", attempt: attempts[i]! }));
+    },
+
+    /** 管理：白名單，依加入順序 */
+    async allowedEmails(): Promise<AllowedEmail[]> {
+      const rows = await db.selectFrom("allowed_emails").selectAll().orderBy("created_at").orderBy("email").execute();
+      return rows.map((r) => ({ email: r.email, addedBy: r.added_by, createdAt: r.created_at.toISOString() }));
+    },
+
+    /** 管理：加進白名單；已經在名單裡回傳 false */
+    async allow(email: string, addedBy: string): Promise<boolean> {
+      const rows = await db
+        .insertInto("allowed_emails")
+        .values({ email: email.trim().toLowerCase(), added_by: addedBy })
+        .onConflict((oc) => oc.column("email").doNothing())
+        .returning("email")
+        .execute();
+      return rows.length > 0;
+    },
+
+    /** 管理：從白名單移除；不在名單裡回傳 false。作答紀錄保留 */
+    async disallow(email: string): Promise<boolean> {
+      const rows = await db
+        .deleteFrom("allowed_emails")
+        .where("email", "=", email.trim().toLowerCase())
+        .returning("email")
+        .execute();
+      return rows.length > 0;
+    },
+
+    /** 管理：登入過的每個人和他們的作答紀錄，依名稱排列 */
+    async everyone(): Promise<UserProgress[]> {
+      const users = await db.selectFrom("users").selectAll().orderBy("display_name").orderBy("id").execute();
+      const rows = await db.selectFrom("attempts").selectAll().where("status", "!=", "abandoned").orderBy("id").execute();
+      const attempts = await withSteps(db, rows);
+      return users.map((u) => ({
+        name: u.display_name,
+        email: u.email,
+        lastLoginAt: u.last_login_at.toISOString(),
+        progress: { version: 1, attempts: attempts.filter((_, i) => rows[i]!.user_id === u.id) },
+      }));
     },
   };
 }

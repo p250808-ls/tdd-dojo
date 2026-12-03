@@ -306,3 +306,57 @@ describe("其他網址", () => {
     expect(await res.json()).toEqual({ error: "找不到" });
   });
 });
+
+describe("管理 API", () => {
+  it("不是管理員 → 403", async () => {
+    for (const [method, path] of [
+      ["GET", "/api/admin/allowed"],
+      ["POST", "/api/admin/allowed"],
+      ["DELETE", "/api/admin/allowed/bob@example.com"],
+      ["GET", "/api/admin/progress"],
+    ] as const) {
+      const res = await call(method, path, { body: method === "POST" ? { email: "x@example.com" } : undefined });
+      expect(res.status, `${method} ${path}`).toBe(403);
+      expect(await res.json()).toEqual({ error: "只有管理員可以使用" });
+    }
+  });
+
+  it("新增白名單：記下是誰加的；重複新增回 200；格式不對 → 400", async () => {
+    const res = await call("POST", "/api/admin/allowed", { token: ADMIN, body: { email: " Cat@Example.com " } });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ email: "cat@example.com", addedBy: "boss@example.com" });
+    expect((await call("POST", "/api/admin/allowed", { token: ADMIN, body: { email: "cat@example.com" } })).status).toBe(200);
+    expect((await call("POST", "/api/admin/allowed", { token: ADMIN, body: { email: "不是 email" } })).status).toBe(400);
+    const list = (await (await get("/api/admin/allowed", ADMIN)).json()) as { email: string }[];
+    expect(list.map((e) => e.email)).toEqual(["amy@example.com", "bob@example.com", "cat@example.com"]);
+    expect((await get("/api/me", "good:cat@example.com:Cat")).status).toBe(200);
+  });
+
+  it("移除白名單 → 那個人馬上不能用；不在名單裡 → 404", async () => {
+    const res = await call("DELETE", "/api/admin/allowed/bob@example.com", { token: ADMIN });
+    expect(res.status).toBe(200);
+    expect((await get("/api/me", BOB)).status).toBe(403);
+    expect((await call("DELETE", "/api/admin/allowed/bob@example.com", { token: ADMIN })).status).toBe(404);
+  });
+
+  it("進度總表：每個登入過的人 × 每一題的狀態，標出是否還在白名單", async () => {
+    await finishDemo(AMY);
+    await get("/api/me", BOB);
+    await call("DELETE", "/api/admin/allowed/bob@example.com", { token: ADMIN });
+    const res = await get("/api/admin/progress", ADMIN);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      exercises: { id: string; title: string; stepCount: number }[];
+      people: { name: string; email: string; allowed: boolean; isAdmin: boolean; statuses: Record<string, { state: string; score?: number }> }[];
+    };
+    expect(body.exercises.map((e) => e.id)).toEqual(exercises.map((e) => e.id));
+    expect(body.exercises.at(-1)).toEqual({ id: "demo", title: "示範", stepCount: 2 });
+    const byName = Object.fromEntries(body.people.map((p) => [p.name, p]));
+    expect(Object.keys(byName)).toEqual(["Amy", "Bob", "Boss"]);
+    expect(byName.Amy).toMatchObject({ email: "amy@example.com", allowed: true, isAdmin: false });
+    expect(byName.Amy!.statuses.demo).toMatchObject({ state: "submitted", score: 100 });
+    expect(byName.Amy!.statuses["password-strength"]).toEqual({ state: "not_started" });
+    expect(byName.Bob).toMatchObject({ allowed: false });
+    expect(byName.Boss).toMatchObject({ allowed: true, isAdmin: true });
+  });
+});

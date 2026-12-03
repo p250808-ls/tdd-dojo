@@ -200,3 +200,27 @@ details.requirement summary { cursor: pointer; font-weight: 600; }
 .peer-text { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.3rem 0 0; font-family: inherit; }
 .peer-text.mono { font-family: var(--mono); font-size: 0.85rem; }
 .peer-order { margin: 0.3rem 0 0; padding-left: 1.4rem; }
+
+/* 管理頁 */
+.topnav { margin-left: auto; display: flex; gap: 0.8rem; align-items: center; }
+.topbar .topnav .signout { margin-left: 0; }
+.topnav a { font-size: 0.9rem; font-weight: 600; text-decoration: none; }
+.admin-page { max-width: 64rem; }
+.admin-section { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem 1.2rem; margin-bottom: 1.2rem; }
+.admin-section h2 { margin-top: 0; }
+.allow-form { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.allow-form input { font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; flex: 1; min-width: 14rem; }
+.notice { color: var(--green); background: var(--green-soft); padding: 0.6rem 0.8rem; border-radius: 8px; margin-top: 0.8rem; }
+.allowed-list { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.4rem; }
+.allowed-list li { display: flex; justify-content: space-between; align-items: center; gap: 0.8rem; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.8rem; }
+.allowed-email { font-weight: 600; word-break: break-all; }
+.confirm-inline { display: flex; gap: 0.4rem; align-items: center; color: var(--red); }
+button.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.table-scroll { overflow-x: auto; }
+.progress-table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+.progress-table th, .progress-table td { border-bottom: 1px solid var(--line); padding: 0.5rem 0.6rem; text-align: left; vertical-align: top; }
+.progress-table thead th { font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+.progress-table tbody th { font-weight: normal; min-width: 11rem; }
+.person-name { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.tag { font-size: 0.72rem; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 0 0.45rem; font-weight: 600; }
+.tag-off { background: var(--red-soft); color: var(--red); }

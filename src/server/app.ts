@@ -6,6 +6,7 @@ import {
   type Exercise,
   type ExerciseRef,
   ProgressError,
+  exerciseStatus,
   finishAttempt,
   recordSubmission,
   saveDraft,
@@ -43,6 +44,13 @@ type Env = { Variables: { me: Me } };
 const answerBody = z.object({ answer: z.unknown().refine((v) => v !== undefined) });
 const startBody = z.object({ exerciseId: z.string() });
 const selfCheckBody = z.object({ checked: z.array(z.int().min(0)).max(50) });
+const emailBody = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/),
+});
 
 class BadRequest extends Error {}
 
@@ -176,6 +184,38 @@ export function createApp(options: AppOptions): Hono<Env> {
     const { userId, attemptId, exercise } = await locate(c);
     const now = new Date().toISOString();
     return c.json(await store.change(userId, attemptId, (p) => finishAttempt(p, attemptId, refOf(exercise), now)));
+  });
+
+  // 管理：只有 ADMIN_EMAILS 的人
+  app.use("/api/admin/*", async (c, next) => {
+    if (!c.get("me").isAdmin) return c.json({ error: "只有管理員可以使用" }, 403);
+    await next();
+  });
+
+  app.get("/api/admin/allowed", async (c) => c.json(await store.allowedEmails()));
+
+  app.post("/api/admin/allowed", async (c) => {
+    const { email } = await parseBody(c, emailBody, "Email 格式不對");
+    const added = await store.allow(email, c.get("me").email);
+    const entry = (await store.allowedEmails()).find((e) => e.email === email);
+    return c.json(entry, added ? 201 : 200);
+  });
+
+  app.delete("/api/admin/allowed/:email", async (c) => {
+    const removed = await store.disallow(c.req.param("email"));
+    if (!removed) return c.json({ error: "這個 Email 不在白名單裡" }, 404);
+    return c.json({ ok: true });
+  });
+
+  app.get("/api/admin/progress", async (c) => {
+    const allowed = new Set((await store.allowedEmails()).map((e) => e.email));
+    const people = (await store.everyone()).map((u) => {
+      const isAdmin = admins.has(u.email);
+      const statuses = Object.fromEntries(options.exercises.map((e) => [e.id, exerciseStatus(u.progress, refOf(e))]));
+      return { name: u.name, email: u.email, lastLoginAt: u.lastLoginAt, allowed: isAdmin || allowed.has(u.email), isAdmin, statuses };
+    });
+    const exercises = options.exercises.map((e) => ({ id: e.id, title: e.title, stepCount: e.steps.length }));
+    return c.json({ exercises, people });
   });
 
   app.all("/api/*", (c) => c.json({ error: "找不到" }, 404));

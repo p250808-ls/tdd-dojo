@@ -215,6 +215,35 @@ try {
   await page.getByRole("link", { name: "← 題目列表" }).click();
   await page.locator('[data-exercise="password-strength"]').getByText(/已交卷/).waitFor();
 
+  // 管理頁：看到大家的進度、開通新同學、移除 Bob
+  console.log("…管理頁");
+  await page.getByRole("link", { name: "管理" }).click();
+  await page.getByRole("heading", { name: "大家的進度" }).waitFor();
+  await page.locator('tr[data-email="bob@example.com"]').getByText(/\d+(\.\d+)? 分/).waitFor();
+  await page.locator('tr[data-email="amy@example.com"]').getByText("管理員").waitFor();
+  await page.getByLabel("要開通的 Email").fill("cat@example.com");
+  await page.getByRole("button", { name: "加入" }).click();
+  await page.getByText("已開通 cat@example.com").waitFor();
+  await page.locator('li[data-email="bob@example.com"]').getByRole("button", { name: "移除…" }).click();
+  await page.locator('li[data-email="bob@example.com"]').getByRole("button", { name: "移除", exact: true }).click();
+  await page.getByText("已移除 bob@example.com").waitFor();
+  await page.locator('tr[data-email="bob@example.com"]').getByText("已移除").waitFor();
+  await shot(page, "10-admin");
+  const bobMe = await fetch(`${BASE}/api/me`, { headers: { authorization: "Bearer dev:bob@example.com" } });
+  assert.equal(bobMe.status, 403, "移除後 Bob 不能再使用");
+
+  // 新開通的同學可以登入；不是管理員就看不到「管理」
+  console.log("…新開通的同學登入");
+  const catContext = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  catContext.setDefaultTimeout(10_000);
+  const cat = await catContext.newPage();
+  await cat.goto(BASE);
+  await login(cat, "cat@example.com");
+  await cat.getByText("cat，今天練哪一題？").waitFor();
+  assert.equal(await cat.getByRole("link", { name: "管理" }).count(), 0, "一般使用者看不到管理連結");
+  await cat.goto(`${BASE}/#/admin`);
+  await cat.getByText("只有管理員可以使用這一頁").waitFor();
+
   // 手機畫面
   console.log("…手機畫面");
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -227,7 +256,7 @@ try {
   await shot(phone, "09-phone");
 
   assert.deepEqual(errors, [], "瀏覽器裡不應該有錯誤");
-  console.log("✓ 端到端測試通過：登入、第 1 題從頭做到交卷、看到別人的答案");
+  console.log("✓ 端到端測試通過：登入、第 1 題從頭做到交卷、看到別人的答案、管理白名單");
 } finally {
   await browser?.close();
   stopServer();

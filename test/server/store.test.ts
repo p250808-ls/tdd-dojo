@@ -137,3 +137,37 @@ describe("看別人的答案", () => {
     expect(peers).toEqual([{ name: "Bob", attempt: bobLatest }]);
   });
 });
+
+describe("管理：白名單", () => {
+  it("新增（存小寫、重複新增不出錯）、列出（依加入順序）、移除", async () => {
+    const s = store();
+    expect(await s.allow("Amy@Example.com", "boss@example.com")).toBe(true);
+    expect(await s.allow("amy@example.com", "boss@example.com")).toBe(false);
+    await s.allow("bob@example.com", "boss@example.com");
+    const list = await s.allowedEmails();
+    expect(list.map((e) => [e.email, e.addedBy])).toEqual([
+      ["amy@example.com", "boss@example.com"],
+      ["bob@example.com", "boss@example.com"],
+    ]);
+    expect(new Date(list[0]!.createdAt).toISOString()).toBe(list[0]!.createdAt);
+    expect(await s.disallow("AMY@example.com")).toBe(true);
+    expect(await s.disallow("amy@example.com")).toBe(false);
+    expect(await s.isAllowed("amy@example.com")).toBe(false);
+  });
+});
+
+describe("管理：每個人的進度", () => {
+  it("列出登入過的人（依名稱）和各自的作答紀錄", async () => {
+    const bobId = await store().login(bob);
+    const amyId = await store().login(amy);
+    await finishOnce(amyId);
+    const everyone = await store().everyone();
+    expect(everyone.map((u) => [u.name, u.email, u.progress.attempts.length])).toEqual([
+      ["Amy", "amy@example.com", 1],
+      ["Bob", "bob@example.com", 0],
+    ]);
+    expect(everyone[0]!.progress.attempts[0]!.status).toBe("submitted");
+    expect(new Date(everyone[1]!.lastLoginAt).toISOString()).toBe(everyone[1]!.lastLoginAt);
+    expect(bobId).not.toBe(amyId);
+  });
+});

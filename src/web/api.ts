@@ -1,4 +1,4 @@
-import type { Attempt, Progress } from "../engine/progress.js";
+import type { Attempt, ExerciseStatus, Progress } from "../engine/progress.js";
 import type { PublicExercise } from "../engine/public.js";
 import type { StepFeedback } from "../engine/submit.js";
 import type { PeerView } from "../server/peers.js";
@@ -19,6 +19,24 @@ export interface Me {
   email: string;
   name: string;
   isAdmin: boolean;
+}
+
+export interface AllowedEmail {
+  email: string;
+  addedBy: string;
+  createdAt: string;
+}
+
+export interface AdminProgress {
+  exercises: { id: string; title: string; stepCount: number }[];
+  people: {
+    name: string;
+    email: string;
+    lastLoginAt: string;
+    allowed: boolean;
+    isAdmin: boolean;
+    statuses: Record<string, ExerciseStatus>;
+  }[];
 }
 
 export type { Attempt, PeerView, Progress, PublicExercise, StepFeedback };
@@ -76,4 +94,10 @@ export const api = {
       body: { checked },
     }),
   finish: (attemptId: string) => request<Attempt>(`/api/attempts/${enc(attemptId)}/finish`, { method: "POST" }),
+  admin: {
+    allowed: () => request<AllowedEmail[]>("/api/admin/allowed"),
+    allow: (email: string) => request<AllowedEmail>("/api/admin/allowed", { method: "POST", body: { email } }),
+    disallow: (email: string) => request<{ ok: true }>(`/api/admin/allowed/${enc(email)}`, { method: "DELETE" }),
+    progress: () => request<AdminProgress>("/api/admin/progress"),
+  },
 };

@@ -1,9 +1,10 @@
-import { useState } from "react";
-import { ApiError, api, configureApi } from "./api.js";
+import { useEffect, useState } from "react";
+import { ApiError, type Me, api, configureApi } from "./api.js";
 import { type Session, useAuth } from "./auth.js";
-import { LoginPage } from "./pages/LoginPage.js";
+import { AdminPage } from "./pages/AdminPage.js";
 import { ExerciseList } from "./pages/ExerciseList.js";
 import { ExercisePage } from "./pages/ExercisePage.js";
+import { LoginPage } from "./pages/LoginPage.js";
 import { ReviewPage } from "./pages/ReviewPage.js";
 import { useAsync } from "./useAsync.js";
 import { useProgress } from "./useProgress.js";
@@ -11,6 +12,9 @@ import { hrefFor, useRoute } from "./useRoute.js";
 
 export function App() {
   const auth = useAuth();
+  const [me, setMe] = useState<Me | null>(null);
+  const session = auth.status === "signed_in" ? auth.session : null;
+
   return (
     <>
       <header className="topbar">
@@ -18,19 +22,24 @@ export function App() {
           TDD 道場
         </a>
         <span className="tagline">拆需求、寫測試、指揮 AI</span>
-        {auth.status === "signed_in" && <UserBadge session={auth.session} />}
+        {session && (
+          <nav className="topnav">
+            {me?.isAdmin && <a href={hrefFor({ page: "admin" })}>管理</a>}
+            <SignOutButton session={session} />
+          </nav>
+        )}
       </header>
       <main>
         {auth.status === "loading" && <p className="muted">載入中…</p>}
         {auth.status === "error" && <p className="error">{auth.message}</p>}
         {auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} />}
-        {auth.status === "signed_in" && <SignedIn session={auth.session} />}
+        {session && <SignedIn session={session} onMe={setMe} />}
       </main>
     </>
   );
 }
 
-function UserBadge({ session }: { session: Session }) {
+function SignOutButton({ session }: { session: Session }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -47,10 +56,16 @@ function UserBadge({ session }: { session: Session }) {
   );
 }
 
-function SignedIn({ session }: { session: Session }) {
+function SignedIn({ session, onMe }: { session: Session; onMe: (me: Me | null) => void }) {
   // 子元件呼叫 API 之前就要設定好
   configureApi({ token: session.token, onUnauthorized: () => void session.signOut() });
   const me = useAsync(api.me, [session]);
+  const data = me.status === "done" ? me.data : null;
+
+  useEffect(() => {
+    onMe(data);
+    return () => onMe(null);
+  }, [data, onMe]);
 
   if (me.status === "loading") return <p className="muted">載入中…</p>;
   if (me.status === "error") {
@@ -65,18 +80,21 @@ function SignedIn({ session }: { session: Session }) {
       </div>
     );
   }
-  return <Pages name={me.data.name} />;
+  return <Pages me={me.data} />;
 }
 
-function Pages({ name }: { name: string }) {
+function Pages({ me }: { me: Me }) {
   const route = useRoute();
   const state = useProgress();
+  if (route.page === "admin") {
+    return me.isAdmin ? <AdminPage /> : <p className="error">只有管理員可以使用這一頁。</p>;
+  }
   if (state.status === "loading") return <p className="muted">載入中…</p>;
   if (state.status === "error") return <p className="error">{state.error.message}</p>;
   const { progress, actions, saveStatus } = state;
   return (
     <>
-      {route.page === "list" && <ExerciseList progress={progress} name={name} />}
+      {route.page === "list" && <ExerciseList progress={progress} name={me.name} />}
       {route.page === "exercise" && (
         <ExercisePage key={route.id} id={route.id} progress={progress} actions={actions} saveStatus={saveStatus} />
       )}

@@ -18,6 +18,9 @@
 - 階段 1（題目引擎）完成：讀題、格式驗證、判分、送到瀏覽器前拿掉答案（`src/engine/`）
 - 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁
 - 階段 3（登入＋資料庫）完成：Google 登入（Firebase Auth）、白名單、作答存 Postgres、交卷後看別人的答案
+- 階段 4（部署＋管理頁）完成：Railway（App Sleeping）、管理頁（`#/admin`）可以開通／移除白名單、看大家的進度
+
+網址：https://web-production-7cbd4f8a.up.railway.app
 
 ## 指令
 
