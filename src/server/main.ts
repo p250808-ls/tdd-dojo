@@ -1,9 +1,10 @@
 // 正式啟動點：Firebase 登入＋Postgres；變數放在 Railway Variables，缺少就不啟動
+import { readFile } from "node:fs/promises";
 import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { firebaseVerifier } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, serveWithWeb } from "./serve.js";
+import { emailList, exercisesDir, introPath, serveWithWeb } from "./serve.js";
 import { createStore } from "./store.js";
 
 const required = ["DATABASE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID"] as const;
@@ -18,8 +19,10 @@ const adminEmails = emailList(process.env.ADMIN_EMAILS);
 if (adminEmails.length === 0) console.warn("提醒：沒有設定 ADMIN_EMAILS，目前沒有管理員");
 
 const exercises = await loadExercises(exercisesDir);
+const intro = await readFile(introPath, "utf8");
 const app = createApp({
   exercises,
+  intro,
   store: createStore(createDb(env.DATABASE_URL)),
   verifyToken: firebaseVerifier(env.FIREBASE_PROJECT_ID),
   adminEmails,

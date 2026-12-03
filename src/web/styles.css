@@ -224,3 +224,17 @@ button.danger { background: var(--red); border-color: var(--red); color: #fff; }
 .person-name { font-weight: 600; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .tag { font-size: 0.72rem; background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 0 0.45rem; font-weight: 600; }
 .tag-off { background: var(--red-soft); color: var(--red); }
+
+/* 訓練目的、什麼是 TDD */
+.goal-box { background: var(--green-soft); border-radius: var(--radius); padding: 0.9rem 1.1rem; margin: 1rem 0; }
+.goal-box h2 { margin: 0 0 0.4rem; font-size: 1.05rem; }
+.goal-box h3 { margin: 0.8rem 0 0.3rem; font-size: 0.95rem; }
+.goal-box p { margin: 0; }
+.outcomes { margin: 0; padding-left: 1.3rem; }
+.outcomes li::marker { content: "✓  "; color: var(--green); font-weight: 700; }
+.tdd-intro { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 0.7rem 1.1rem; margin: 1rem 0; }
+.tdd-intro summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.tdd-intro h2 { font-size: 1.1rem; }
+.tdd-intro h3 { font-size: 0.98rem; margin-top: 1rem; }
+.tdd-intro table { border-collapse: collapse; font-size: 0.92rem; }
+.tdd-intro th, .tdd-intro td { border-bottom: 1px solid var(--line); padding: 0.35rem 0.6rem; text-align: left; vertical-align: top; }

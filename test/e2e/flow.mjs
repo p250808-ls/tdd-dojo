@@ -111,11 +111,17 @@ try {
   console.log("…登入後看到題目列表");
   await login(page, "amy@example.com");
   await page.getByText("密碼強度檢查").waitFor();
-  assert.equal(await page.locator(".card").count(), 5, "應該有 5 題");
+  const total = (await (await fetch(`${BASE}/api/exercises`, { headers: { authorization: "Bearer dev:amy@example.com" } })).json()).length;
+  assert.equal(await page.locator(".card").count(), total, "題目列表列出所有題目");
   await shot(page, "01-list");
 
   // 開始第 1 題
   await page.locator('[data-exercise="password-strength"]').click();
+  // 開始頁：訓練目的、完成目標、什麼是 TDD（第一次作答預設展開）
+  await page.getByRole("heading", { name: "這題的訓練目的" }).waitFor();
+  await page.getByText("做完這題，你能夠…").waitFor();
+  await page.getByRole("heading", { name: "什麼是 TDD（測試驅動開發）" }).waitFor();
+  await shot(page, "01b-intro");
   await page.getByRole("button", { name: "開始作答" }).click();
 
   // 第 1 步：文字題。還沒寫答案時不能交出

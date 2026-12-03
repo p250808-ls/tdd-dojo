@@ -12,6 +12,8 @@ function validExercise() {
     skills: ["拆需求"],
     summary: "一句話",
     requirement: "需求內容",
+    goal: "訓練目的",
+    outcomes: ["目標一"],
     steps: [
       {
         id: "t",
@@ -96,6 +98,12 @@ describe("parseExercise 欄位錯誤", () => {
   it("少了 title → 指出是哪個欄位", () => {
     const { title: _omit, ...data } = validExercise();
     expect(problemsOf(data)).toContainEqual(expect.stringContaining("title"));
+  });
+
+  it("每題都要寫訓練目的（goal）和完成目標（outcomes，至少一項）", () => {
+    const { goal: _goal, ...noGoal } = validExercise();
+    expect(problemsOf(noGoal)).toContainEqual(expect.stringContaining("goal"));
+    expect(problemsOf({ ...validExercise(), outcomes: [] })).toContainEqual(expect.stringContaining("outcomes"));
   });
 
   it("欄位名稱打錯（多出不認得的欄位）→ 拒絕", () => {

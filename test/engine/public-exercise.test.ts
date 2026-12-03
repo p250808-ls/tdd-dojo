@@ -21,6 +21,8 @@ describe("toPublicExercise 拿掉答案", () => {
       version: passwordExercise.version,
       title: "密碼強度檢查",
       requirement: passwordExercise.requirement,
+      goal: passwordExercise.goal,
+      outcomes: passwordExercise.outcomes,
     });
   });
 

@@ -14,6 +14,8 @@ minutes: 10
 skills: [拆需求]
 summary: 一句話
 requirement: 需求
+goal: 目的
+outcomes: [目標]
 steps:
   - id: t
     type: text
@@ -104,6 +106,10 @@ describe("正式題目 content/exercises", () => {
       "library-fine",
       "room-booking",
       "todo-api-cli",
+      "signup-limit-bug",
+      "legacy-shipping",
+      "rain-reminder",
+      "points-rule-change",
     ]);
   });
 });

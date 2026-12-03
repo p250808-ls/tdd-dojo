@@ -1,10 +1,11 @@
 // 本機開發和端到端測試用的啟動點：不用 Firebase，在登入頁輸入 Email 就能登入。
 // 正式環境（main.ts）不會載入這個檔案。
+import { readFile } from "node:fs/promises";
 import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { AuthError, type VerifyToken } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, serveWithWeb } from "./serve.js";
+import { emailList, exercisesDir, introPath, serveWithWeb } from "./serve.js";
 import { createStore } from "./store.js";
 
 if (process.env.NODE_ENV === "production") {
@@ -22,8 +23,10 @@ const devVerifier: VerifyToken = async (token) => {
 const databaseUrl = process.env.DATABASE_URL ?? "postgres://postgres@localhost:5432/tdd_dojo_dev?sslmode=disable";
 const adminEmails = emailList(process.env.ADMIN_EMAILS ?? "admin@example.com");
 const exercises = await loadExercises(exercisesDir);
+const intro = await readFile(introPath, "utf8");
 const app = createApp({
   exercises,
+  intro,
   store: createStore(createDb(databaseUrl)),
   verifyToken: devVerifier,
   adminEmails,

@@ -12,6 +12,8 @@ const exercise = parseExercise({
   skills: ["拆需求"],
   summary: "摘要",
   requirement: "需求",
+  goal: "目的",
+  outcomes: ["目標"],
   steps: [
     { id: "t", type: "text", title: "文字", prompt: "說明", reference: "參考", checklist: ["一"] },
     { id: "c", type: "choice", title: "選擇", prompt: "說明", options: [

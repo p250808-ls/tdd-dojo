@@ -15,6 +15,13 @@ requirement: |
   - 刪除一筆待辦
   - 找不到指定的待辦時，回傳「找不到」（HTTP 404）
 
+goal: "把在網站上練的思考帶到真正的工具：在 Claude Code 實際指揮 AI 用 TDD 做一個小功能，並自己驗收。"
+outcomes:
+  - "能在 Claude Code 裡一步一步指揮 AI 照紅 → 綠 → 重構進行"
+  - "每一輪都確認有看到紅燈"
+  - "會請另一個 AI 用白話回報測試清單來驗收"
+  - "能把實作的經驗和網站上的練習連起來"
+
 steps:
   - id: behaviors
     type: text

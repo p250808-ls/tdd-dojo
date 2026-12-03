@@ -15,6 +15,8 @@ const demo = parseExercise({
   skills: ["拆需求"],
   summary: "摘要",
   requirement: "需求",
+  goal: "目的",
+  outcomes: ["目標"],
   steps: [
     { id: "t", type: "text", title: "文字", prompt: "說明", reference: "參考答案", checklist: ["一", "二"] },
     { id: "c", type: "choice", title: "選擇", prompt: "說明", options: [
@@ -51,6 +53,7 @@ beforeEach(async () => {
     adminEmails: ["boss@example.com"],
     clientConfig: { firebase: { apiKey: "k", authDomain: "d", projectId: "p" } },
     seed: () => 7,
+    intro: "# 什麼是 TDD",
   });
 });
 
@@ -86,6 +89,13 @@ describe("不用登入的網址", () => {
   it("GET /api/config 回傳前端登入用的設定", async () => {
     const res = await get("/api/config", null);
     expect(await res.json()).toEqual({ firebase: { apiKey: "k", authDomain: "d", projectId: "p" } });
+  });
+});
+
+describe("GET /api/intro 什麼是 TDD", () => {
+  it("登入後拿得到共用的說明（Markdown）", async () => {
+    expect(await (await get("/api/intro")).json()).toEqual({ markdown: "# 什麼是 TDD" });
+    expect((await get("/api/intro", null)).status).toBe(401);
   });
 });
 

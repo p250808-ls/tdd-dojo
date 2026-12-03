@@ -29,7 +29,8 @@ export function ExercisePage({ id, progress, actions, saveStatus }: Props) {
   const start = () => actions.start(id);
 
   if (!attempt || attempt.status === "submitted" || attempt.exerciseVersion !== exercise.version) {
-    return <Intro exercise={exercise} attempt={attempt} onStart={start} />;
+    const beginner = !progress.attempts.some((a) => a.status === "submitted");
+    return <Intro exercise={exercise} attempt={attempt} beginner={beginner} onStart={start} />;
   }
   return (
     <Workspace
@@ -46,10 +47,13 @@ export function ExercisePage({ id, progress, actions, saveStatus }: Props) {
 function Intro({
   exercise,
   attempt,
+  beginner,
   onStart,
 }: {
   exercise: PublicExercise;
   attempt?: Attempt;
+  /** 還沒交過任何一題：「什麼是 TDD」預設展開 */
+  beginner: boolean;
   onStart: () => Promise<void>;
 }) {
   const outdated = attempt?.status === "in_progress";
@@ -70,6 +74,17 @@ function Intro({
       </a>
       <h1>{exercise.title}</h1>
       <p className="lead">{exercise.summary}</p>
+      <section className="goal-box" aria-label="訓練目的">
+        <h2>這題的訓練目的</h2>
+        <p>{exercise.goal}</p>
+        <h3>做完這題，你能夠…</h3>
+        <ul className="outcomes">
+          {exercise.outcomes.map((o) => (
+            <li key={o}>{o}</li>
+          ))}
+        </ul>
+      </section>
+      <TddIntro open={beginner} />
       <div className="requirement">
         <h2>需求</h2>
         <Markdown>{exercise.requirement}</Markdown>
@@ -291,4 +306,16 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
   if (status === "idle") return null;
   const text = { saving: "暫存中…", saved: "已暫存", error: "暫存失敗，請檢查網路" }[status];
   return <div className={`save-status${status === "error" ? " error-text" : ""}`}>{text}</div>;
+}
+
+/** 共用的「什麼是 TDD」說明（content/tdd-intro.md） */
+function TddIntro({ open }: { open: boolean }) {
+  const state = useAsync(api.intro, []);
+  if (state.status !== "done") return null;
+  return (
+    <details className="tdd-intro" open={open}>
+      <summary>什麼是 TDD？這個網站要練什麼？{open ? "" : "（點開複習）"}</summary>
+      <Markdown>{state.data.markdown}</Markdown>
+    </details>
+  );
 }

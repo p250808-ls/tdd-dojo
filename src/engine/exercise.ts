@@ -70,6 +70,8 @@ const exerciseSchema = z.strictObject({
   skills: z.array(text).min(1),
   summary: text,
   requirement: text,
+  goal: text,
+  outcomes: z.array(text).min(1),
   steps: z.array(step).min(1),
 });
 

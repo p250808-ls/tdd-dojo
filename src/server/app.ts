@@ -30,6 +30,8 @@ export interface AppOptions {
   clientConfig: unknown;
   /** 排序題打亂用的 seed，測試時可以固定 */
   seed?: () => number;
+  /** 共用的「什麼是 TDD」說明（Markdown，content/tdd-intro.md） */
+  intro: string;
 }
 
 interface Me {
@@ -96,6 +98,8 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.use("/api/*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "答案太長了" }, 413) }));
+
+  app.get("/api/intro", (c) => c.json({ markdown: options.intro }));
 
   app.get("/api/me", (c) => {
     const { email, name, isAdmin } = c.get("me");
