@@ -1,16 +1,18 @@
-import { fetchExercise } from "../api.js";
+import { useState } from "react";
+import { type PeerView, type PublicStep, api } from "../api.js";
 import { Markdown } from "../Markdown.js";
-import { type Progress, latestAttempt, setSelfCheck, startAttempt } from "../progress.js";
+import { type Progress, latestAttempt } from "../../engine/progress.js";
 import { StepFeedbackView } from "../steps/StepFeedbackView.js";
 import { StepInput } from "../steps/StepInput.js";
-import { formatTime, newAttemptInit, useAsync } from "../useAsync.js";
+import { type AsyncState, formatTime, useAsync } from "../useAsync.js";
+import type { ProgressActions } from "../useProgress.js";
 import { hrefFor, navigate } from "../useRoute.js";
 
-type Update = (change: (p: Progress) => Progress) => void;
-
-export function ReviewPage({ id, progress, update }: { id: string; progress: Progress; update: Update }) {
+export function ReviewPage({ id, progress, actions }: { id: string; progress: Progress; actions: ProgressActions }) {
   const attempt = [...progress.attempts].reverse().find((a) => a.exerciseId === id && a.status === "submitted");
-  const state = useAsync(() => fetchExercise(id, attempt?.seed ?? 0), [id, attempt?.seed]);
+  const state = useAsync(() => api.exercise(id, attempt?.seed ?? 0), [id, attempt?.seed]);
+  const peers = useAsync(() => (attempt ? api.peers(id) : Promise.resolve(null)), [id, attempt?.id]);
+  const [error, setError] = useState<string | null>(null);
 
   if (!attempt) {
     return (
@@ -24,14 +26,14 @@ export function ReviewPage({ id, progress, update }: { id: string; progress: Pro
 
   const exercise = state.data;
   const outdated = exercise.version !== attempt.exerciseVersion;
-  const restart = () => {
+  const restart = async () => {
     const latest = latestAttempt(progress, id);
-    if (latest?.status !== "in_progress" || latest.exerciseVersion !== exercise.version) {
-      update((p) =>
-        startAttempt(p, { id, version: exercise.version, stepIds: exercise.steps.map((s) => s.id) }, newAttemptInit()),
-      );
+    try {
+      if (latest?.status !== "in_progress" || latest.exerciseVersion !== exercise.version) await actions.start(id);
+      navigate({ page: "exercise", id });
+    } catch (e) {
+      setError((e as Error).message);
     }
-    navigate({ page: "exercise", id });
   };
 
   return (
@@ -45,11 +47,13 @@ export function ReviewPage({ id, progress, update }: { id: string; progress: Pro
           {attempt.score === null || attempt.score === undefined ? "自評題（不計分）" : `總分 ${attempt.score} 分`}
         </div>
         <div className="muted">交卷時間：{attempt.submittedAt ? formatTime(attempt.submittedAt) : "—"}</div>
+        <PeerSummary peers={peers} />
         <div className="actions">
-          <button type="button" className="primary" onClick={restart}>
+          <button type="button" className="primary" onClick={() => void restart()}>
             重新練習這題
           </button>
         </div>
+        {error && <p className="error">{error}</p>}
       </div>
       {outdated && <p className="status-outdated">這題的內容在你交卷後更新過，以下顯示的是新版題目，可能和你作答時不同。</p>}
 
@@ -72,16 +76,71 @@ export function ReviewPage({ id, progress, update }: { id: string; progress: Pro
               step={step}
               feedback={record.feedback}
               selfCheck={record.selfCheck}
-              onSelfCheck={(c) => update((p) => setSelfCheck(p, attempt.id, step.id, c))}
+              onSelfCheck={(c) => actions.selfCheck(attempt, step.id, c)}
             />
+            {peers.status === "done" && peers.data && <PeerAnswers step={step} view={peers.data} />}
           </section>
         );
       })}
-
-      <section className="others">
-        <h2>看看別人怎麼答</h2>
-        <p className="muted">登入功能上線後（階段 3），交卷後就看得到同學、同事的答案。</p>
-      </section>
     </div>
   );
+}
+
+function PeerSummary({ peers }: { peers: AsyncState<PeerView | null> }) {
+  if (peers.status === "loading") return null;
+  if (peers.status === "error") return <p className="error">別人的答案載入失敗：{peers.error.message}</p>;
+  const people = peers.data?.people ?? [];
+  if (people.length === 0) return <p className="muted">還沒有其他人交卷，之後再回來看看別人怎麼答。</p>;
+  return (
+    <div className="peer-summary">
+      <span className="muted">也交卷的人：</span>
+      {people.map((p) => (
+        <span key={p.name + p.submittedAt} className="peer-chip">
+          {p.name}
+          {p.score !== null && ` · ${p.score} 分`}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 每一步下面列出別人的答案；選擇、找錯題只顯示平均得分 */
+function PeerAnswers({ step, view }: { step: PublicStep; view: PeerView }) {
+  if (step.type === "choice" || step.type === "review") {
+    const stat = view.stats[step.id];
+    if (!stat || stat.count === 0) return null;
+    return (
+      <p className="peer-stat">
+        其他 {stat.count} 人在這一步的平均得分：{Math.round((stat.average ?? 0) * 100)} 分
+      </p>
+    );
+  }
+  const answers = view.people.filter((p) => p.answers[step.id] !== undefined);
+  if (answers.length === 0) return null;
+  return (
+    <details className="peer-answers">
+      <summary>看看別人怎麼答（{answers.length} 人）</summary>
+      {answers.map((p) => (
+        <div key={p.name + p.submittedAt} className="peer-answer">
+          <div className="peer-name">{p.name}</div>
+          <PeerAnswer step={step} answer={p.answers[step.id]} />
+        </div>
+      ))}
+    </details>
+  );
+}
+
+function PeerAnswer({ step, answer }: { step: PublicStep; answer: unknown }) {
+  if (step.type === "order") {
+    const texts = new Map(step.items.map((i) => [i.id, i.text]));
+    return (
+      <ol className="peer-order">
+        {((answer as { order?: string[] }).order ?? []).map((id) => (
+          <li key={id}>{texts.get(id) ?? id}</li>
+        ))}
+      </ol>
+    );
+  }
+  const text = step.type === "cli" ? (answer as { pasted?: string }).pasted : (answer as { text?: string }).text;
+  return <pre className={`peer-text${step.type === "cli" ? " mono" : ""}`}>{text ?? ""}</pre>;
 }

@@ -1,7 +1,10 @@
-import { totalScore } from "../engine/grade.js";
-import type { StepFeedback } from "../engine/submit.js";
+import { totalScore } from "./grade.js";
+import type { StepFeedback } from "./submit.js";
 
-/** 作答進度（階段 2 存在瀏覽器的 localStorage；階段 3 改存資料庫） */
+/** 作答進度的規則：前端顯示和後端存資料庫都用同一套 */
+
+/** 違反作答規則（例如修改已交出的步驟）；API 回 409 */
+export class ProgressError extends Error {}
 
 export interface StepRecord {
   answer: unknown;
@@ -56,7 +59,7 @@ export function startAttempt(
 ): Progress {
   const latest = latestAttempt(progress, exercise.id);
   if (latest?.status === "in_progress" && latest.exerciseVersion === exercise.version) {
-    throw new Error("這題已經在作答中");
+    throw new ProgressError("這題已經在作答中");
   }
   const attempt: Attempt = {
     id: init.id,
@@ -72,7 +75,7 @@ export function startAttempt(
 
 export function saveDraft(progress: Progress, attemptId: string, stepId: string, answer: unknown): Progress {
   return updateStep(progress, attemptId, stepId, (record) => {
-    if (record.submitted) throw new Error("這一步已經交出");
+    if (record.submitted) throw new ProgressError("這一步已經交出");
     return { ...record, answer };
   });
 }
@@ -85,7 +88,7 @@ export function recordSubmission(
   feedback: StepFeedback,
 ): Progress {
   return updateStep(progress, attemptId, stepId, (record) => {
-    if (record.submitted) throw new Error("這一步已經交出");
+    if (record.submitted) throw new ProgressError("這一步已經交出");
     return { ...record, answer, submitted: true, feedback };
   });
 }
@@ -93,7 +96,7 @@ export function recordSubmission(
 /** 檢查清單勾了哪幾項（編號從 0 開始）；交出後才能勾，交卷後也可以補勾 */
 export function setSelfCheck(progress: Progress, attemptId: string, stepId: string, checked: number[]): Progress {
   return updateStep(progress, attemptId, stepId, (record) => {
-    if (!record.submitted) throw new Error("交出後才能自評");
+    if (!record.submitted) throw new ProgressError("交出後才能自評");
     return { ...record, selfCheck: [...new Set(checked)].sort((a, b) => a - b) };
   });
 }
@@ -101,7 +104,7 @@ export function setSelfCheck(progress: Progress, attemptId: string, stepId: stri
 /** 交卷：每一步都交出後才可以；總分只算有分數的步驟 */
 export function finishAttempt(progress: Progress, attemptId: string, exercise: ExerciseRef, now: string): Progress {
   return updateAttempt(progress, attemptId, (attempt) => {
-    if (currentStepIndex(attempt, exercise) < exercise.stepIds.length) throw new Error("還有步驟沒有交出");
+    if (currentStepIndex(attempt, exercise) < exercise.stepIds.length) throw new ProgressError("還有步驟沒有交出");
     const scores = exercise.stepIds
       .map((id) => attempt.steps[id]?.feedback?.score)
       .filter((s): s is number => typeof s === "number");
@@ -139,7 +142,7 @@ export function parseProgress(raw: string | null): Progress {
 
 function updateAttempt(progress: Progress, attemptId: string, change: (a: Attempt) => Attempt): Progress {
   const index = progress.attempts.findIndex((a) => a.id === attemptId);
-  if (index === -1) throw new Error("找不到這次作答");
+  if (index === -1) throw new ProgressError("找不到這次作答");
   const attempts = [...progress.attempts];
   attempts[index] = change(attempts[index]!);
   return { ...progress, attempts };
@@ -155,4 +158,13 @@ function updateStep(
     const record = attempt.steps[stepId] ?? { answer: undefined, submitted: false, selfCheck: [] };
     return { ...attempt, steps: { ...attempt.steps, [stepId]: change(record) } };
   });
+}
+
+/** 用伺服器回傳的作答更新進度：同 id 換掉；新的加在最後，並拿掉同一題其他作答中的紀錄 */
+export function replaceAttempt(progress: Progress, attempt: Attempt): Progress {
+  if (progress.attempts.some((a) => a.id === attempt.id)) {
+    return { ...progress, attempts: progress.attempts.map((a) => (a.id === attempt.id ? attempt : a)) };
+  }
+  const others = progress.attempts.filter((a) => !(a.exerciseId === attempt.exerciseId && a.status === "in_progress"));
+  return { ...progress, attempts: [...others, attempt] };
 }

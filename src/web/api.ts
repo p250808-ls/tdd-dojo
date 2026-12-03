@@ -1,5 +1,7 @@
+import type { Attempt, Progress } from "../engine/progress.js";
 import type { PublicExercise } from "../engine/public.js";
 import type { StepFeedback } from "../engine/submit.js";
+import type { PeerView } from "../server/peers.js";
 
 export interface ExerciseSummary {
   id: string;
@@ -13,10 +15,16 @@ export interface ExerciseSummary {
   stepIds: string[];
 }
 
-export type { PublicExercise, StepFeedback };
+export interface Me {
+  email: string;
+  name: string;
+  isAdmin: boolean;
+}
+
+export type { Attempt, PeerView, Progress, PublicExercise, StepFeedback };
 export type PublicStep = PublicExercise["steps"][number];
 
-/** API 回傳的錯誤；status 409 代表題目已改版 */
+/** API 回傳的錯誤；401 要重新登入、403 沒有權限、409 違反作答規則或題目已改版 */
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
@@ -26,25 +34,46 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, init);
+let getToken: () => Promise<string> = async () => "";
+let onUnauthorized: () => void = () => {};
+
+/** 登入後由 App 設定：怎麼取得 token、token 失效時怎麼處理 */
+export function configureApi(options: { token: () => Promise<string>; onUnauthorized: () => void }): void {
+  getToken = options.token;
+  onUnauthorized = options.onUnauthorized;
+}
+
+async function request<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const headers: Record<string, string> = { authorization: `Bearer ${await getToken()}` };
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const res = await fetch(path, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
   const body = (await res.json().catch(() => ({}))) as { error?: string };
+  if (res.status === 401) onUnauthorized();
   if (!res.ok) throw new ApiError(res.status, body.error ?? `發生錯誤（${res.status}）`);
   return body as T;
 }
 
-export function fetchExercises(): Promise<ExerciseSummary[]> {
-  return request("/api/exercises");
-}
+const enc = encodeURIComponent;
 
-export function fetchExercise(id: string, seed: number): Promise<PublicExercise> {
-  return request(`/api/exercises/${encodeURIComponent(id)}?seed=${seed}`);
-}
-
-export function submitAnswer(id: string, stepId: string, version: number, answer: unknown): Promise<StepFeedback> {
-  return request(`/api/exercises/${encodeURIComponent(id)}/steps/${encodeURIComponent(stepId)}/submit`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ version, answer }),
-  });
-}
+export const api = {
+  me: () => request<Me>("/api/me"),
+  exercises: () => request<ExerciseSummary[]>("/api/exercises"),
+  exercise: (id: string, seed: number) => request<PublicExercise>(`/api/exercises/${enc(id)}?seed=${seed}`),
+  peers: (id: string) => request<PeerView>(`/api/exercises/${enc(id)}/peers`),
+  progress: () => request<Progress>("/api/progress"),
+  start: (exerciseId: string) => request<Attempt>("/api/attempts", { method: "POST", body: { exerciseId } }),
+  draft: (attemptId: string, stepId: string, answer: unknown) =>
+    request<Attempt>(`/api/attempts/${enc(attemptId)}/steps/${enc(stepId)}/draft`, { method: "PUT", body: { answer } }),
+  submit: (attemptId: string, stepId: string, answer: unknown) =>
+    request<Attempt>(`/api/attempts/${enc(attemptId)}/steps/${enc(stepId)}/submit`, { method: "POST", body: { answer } }),
+  selfCheck: (attemptId: string, stepId: string, checked: number[]) =>
+    request<Attempt>(`/api/attempts/${enc(attemptId)}/steps/${enc(stepId)}/self-check`, {
+      method: "PUT",
+      body: { checked },
+    }),
+  finish: (attemptId: string) => request<Attempt>(`/api/attempts/${enc(attemptId)}/finish`, { method: "POST" }),
+};

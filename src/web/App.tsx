@@ -1,12 +1,16 @@
+import { useState } from "react";
+import { ApiError, api, configureApi } from "./api.js";
+import { type Session, useAuth } from "./auth.js";
+import { LoginPage } from "./pages/LoginPage.js";
 import { ExerciseList } from "./pages/ExerciseList.js";
 import { ExercisePage } from "./pages/ExercisePage.js";
 import { ReviewPage } from "./pages/ReviewPage.js";
+import { useAsync } from "./useAsync.js";
 import { useProgress } from "./useProgress.js";
 import { hrefFor, useRoute } from "./useRoute.js";
 
 export function App() {
-  const route = useRoute();
-  const [progress, update] = useProgress();
+  const auth = useAuth();
   return (
     <>
       <header className="topbar">
@@ -14,12 +18,69 @@ export function App() {
           TDD 道場
         </a>
         <span className="tagline">拆需求、寫測試、指揮 AI</span>
+        {auth.status === "signed_in" && <UserBadge session={auth.session} />}
       </header>
       <main>
-        {route.page === "list" && <ExerciseList progress={progress} />}
-        {route.page === "exercise" && <ExercisePage key={route.id} id={route.id} progress={progress} update={update} />}
-        {route.page === "review" && <ReviewPage key={route.id} id={route.id} progress={progress} update={update} />}
+        {auth.status === "loading" && <p className="muted">載入中…</p>}
+        {auth.status === "error" && <p className="error">{auth.message}</p>}
+        {auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} />}
+        {auth.status === "signed_in" && <SignedIn session={auth.session} />}
       </main>
+    </>
+  );
+}
+
+function UserBadge({ session }: { session: Session }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <button
+      type="button"
+      className="signout"
+      disabled={busy}
+      onClick={() => {
+        setBusy(true);
+        session.signOut().finally(() => setBusy(false));
+      }}
+    >
+      登出
+    </button>
+  );
+}
+
+function SignedIn({ session }: { session: Session }) {
+  // 子元件呼叫 API 之前就要設定好
+  configureApi({ token: session.token, onUnauthorized: () => void session.signOut() });
+  const me = useAsync(api.me, [session]);
+
+  if (me.status === "loading") return <p className="muted">載入中…</p>;
+  if (me.status === "error") {
+    const notAllowed = me.error instanceof ApiError && me.error.status === 403;
+    return (
+      <div className="login-page">
+        <h1>{notAllowed ? "尚未開通" : "發生錯誤"}</h1>
+        <p>{notAllowed ? "這個 Google 帳號還不能使用，請聯絡管理員幫你開通。" : me.error.message}</p>
+        <button type="button" onClick={() => void session.signOut()}>
+          換一個帳號登入
+        </button>
+      </div>
+    );
+  }
+  return <Pages name={me.data.name} />;
+}
+
+function Pages({ name }: { name: string }) {
+  const route = useRoute();
+  const state = useProgress();
+  if (state.status === "loading") return <p className="muted">載入中…</p>;
+  if (state.status === "error") return <p className="error">{state.error.message}</p>;
+  const { progress, actions, saveStatus } = state;
+  return (
+    <>
+      {route.page === "list" && <ExerciseList progress={progress} name={name} />}
+      {route.page === "exercise" && (
+        <ExercisePage key={route.id} id={route.id} progress={progress} actions={actions} saveStatus={saveStatus} />
+      )}
+      {route.page === "review" && <ReviewPage key={route.id} id={route.id} progress={progress} actions={actions} />}
     </>
   );
 }

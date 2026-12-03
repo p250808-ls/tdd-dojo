@@ -31,11 +31,3 @@ export function formatTime(iso: string): string {
     hour12: false,
   });
 }
-
-export function newAttemptInit() {
-  return {
-    id: crypto.randomUUID(),
-    seed: Math.floor(Math.random() * 2 ** 31),
-    now: new Date().toISOString(),
-  };
-}

@@ -1,31 +1,121 @@
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
-import { loadExercises } from "../../src/engine/index.js";
+import { beforeEach, describe, expect, it } from "vitest";
+import { loadExercises, parseExercise } from "../../src/engine/index.js";
 import { createApp } from "../../src/server/app.js";
+import { AuthError, type VerifyToken } from "../../src/server/auth.js";
+import { createStore } from "../../src/server/store.js";
+import { useTestDb } from "../helpers/db.js";
 
-const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
-const app = createApp({ exercises });
+const demo = parseExercise({
+  id: "demo",
+  version: 1,
+  title: "示範",
+  level: 1,
+  minutes: 5,
+  skills: ["拆需求"],
+  summary: "摘要",
+  requirement: "需求",
+  steps: [
+    { id: "t", type: "text", title: "文字", prompt: "說明", reference: "參考答案", checklist: ["一", "二"] },
+    { id: "c", type: "choice", title: "選擇", prompt: "說明", options: [
+      { id: "a", text: "A", correct: true, why: "對" },
+      { id: "b", text: "B", correct: false, why: "錯" },
+    ] },
+  ],
+});
+const exercises = [...(await loadExercises(join(import.meta.dirname, "../../content/exercises"))), demo];
 const password = exercises.find((e) => e.id === "password-strength")!;
 
-function post(path: string, body: unknown) {
-  return app.request(path, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: typeof body === "string" ? body : JSON.stringify(body),
+const testDb = useTestDb();
+let app: ReturnType<typeof createApp>;
+
+// 測試用的登入：token 寫成 "good:<email>:<name>"
+const verifyToken: VerifyToken = async (token) => {
+  const [kind, email, name] = token.split(":");
+  if (kind !== "good" || !email || !name) throw new AuthError("登入已失效，請重新登入");
+  return { uid: `uid-${email}`, email, name };
+};
+const AMY = "good:amy@example.com:Amy";
+const BOB = "good:bob@example.com:Bob";
+const ADMIN = "good:boss@example.com:Boss";
+
+beforeEach(async () => {
+  await testDb.db().insertInto("allowed_emails").values([
+    { email: "amy@example.com", added_by: "test" },
+    { email: "bob@example.com", added_by: "test" },
+  ]).execute();
+  app = createApp({
+    exercises,
+    store: createStore(testDb.db()),
+    verifyToken,
+    adminEmails: ["boss@example.com"],
+    clientConfig: { firebase: { apiKey: "k", authDomain: "d", projectId: "p" } },
+    seed: () => 7,
   });
+});
+
+function call(method: string, path: string, options: { token?: string | null; body?: unknown } = {}) {
+  const token = options.token === undefined ? AMY : options.token;
+  const headers: Record<string, string> = {};
+  if (token) headers.authorization = `Bearer ${token}`;
+  if (options.body !== undefined) headers["content-type"] = "application/json";
+  const body = typeof options.body === "string" ? options.body : options.body === undefined ? undefined : JSON.stringify(options.body);
+  return app.request(path, { method, headers, body });
+}
+const get = (path: string, token?: string | null) => call("GET", path, { token });
+
+async function startDemo(token = AMY) {
+  const res = await call("POST", "/api/attempts", { token, body: { exerciseId: "demo" } });
+  return ((await res.json()) as { id: string }).id;
+}
+async function finishDemo(token = AMY, text = "我的答案") {
+  const id = await startDemo(token);
+  await call("POST", `/api/attempts/${id}/steps/t/submit`, { token, body: { answer: { text } } });
+  await call("POST", `/api/attempts/${id}/steps/c/submit`, { token, body: { answer: { selected: ["a"] } } });
+  await call("POST", `/api/attempts/${id}/finish`, { token });
+  return id;
 }
 
-describe("GET /api/health", () => {
-  it("回傳 ok", async () => {
-    const res = await app.request("/api/health");
+describe("不用登入的網址", () => {
+  it("GET /api/health 回傳 ok", async () => {
+    const res = await get("/api/health", null);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
+  });
+
+  it("GET /api/config 回傳前端登入用的設定", async () => {
+    const res = await get("/api/config", null);
+    expect(await res.json()).toEqual({ firebase: { apiKey: "k", authDomain: "d", projectId: "p" } });
+  });
+});
+
+describe("登入與白名單", () => {
+  it("沒有 token → 401", async () => {
+    const res = await get("/api/exercises", null);
+    expect(res.status).toBe(401);
+    expect(await res.json()).toEqual({ error: "請先登入" });
+  });
+
+  it("token 無效 → 401", async () => {
+    expect((await get("/api/exercises", "bad")).status).toBe(401);
+  });
+
+  it("不在白名單 → 403，而且不建立任何資料", async () => {
+    const res = await get("/api/me", "good:eve@example.com:Eve");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "尚未開通，請聯絡管理員" });
+    expect(await testDb.db().selectFrom("users").selectAll().execute()).toEqual([]);
+  });
+
+  it("GET /api/me：白名單的人可以進來；ADMIN_EMAILS 的人不用列在白名單", async () => {
+    expect(await (await get("/api/me")).json()).toEqual({ email: "amy@example.com", name: "Amy", isAdmin: false });
+    expect(await (await get("/api/me", ADMIN)).json()).toEqual({ email: "boss@example.com", name: "Boss", isAdmin: true });
   });
 });
 
 describe("GET /api/exercises 題目列表", () => {
   it("依順序列出每題的摘要和步驟 id，不含步驟內容", async () => {
-    const res = await app.request("/api/exercises");
+    const res = await get("/api/exercises");
     expect(res.status).toBe(200);
     const list = (await res.json()) as Record<string, unknown>[];
     expect(list.map((e) => e.id)).toEqual(exercises.map((e) => e.id));
@@ -46,7 +136,7 @@ describe("GET /api/exercises 題目列表", () => {
 
 describe("GET /api/exercises/:id 題目內容", () => {
   it("回傳拿掉答案的題目", async () => {
-    const res = await app.request("/api/exercises/password-strength?seed=7");
+    const res = await get("/api/exercises/password-strength?seed=7");
     expect(res.status).toBe(200);
     const body = JSON.stringify(await res.json());
     expect(body).toContain("密碼強度檢查");
@@ -56,7 +146,7 @@ describe("GET /api/exercises/:id 題目內容", () => {
 
   it("同一個 seed → 排序項目的順序一樣；不同 seed 可能不同", async () => {
     const orderOf = async (seed: number) => {
-      const res = await app.request(`/api/exercises/password-strength?seed=${seed}`);
+      const res = await get(`/api/exercises/password-strength?seed=${seed}`);
       const ex = (await res.json()) as { steps: { id: string; items?: { id: string }[] }[] };
       return ex.steps.find((s) => s.id === "order")!.items!.map((i) => i.id).join(",");
     };
@@ -66,65 +156,152 @@ describe("GET /api/exercises/:id 題目內容", () => {
   });
 
   it("沒有 seed 或 seed 不是整數 → 400", async () => {
-    expect((await app.request("/api/exercises/password-strength")).status).toBe(400);
-    expect((await app.request("/api/exercises/password-strength?seed=abc")).status).toBe(400);
+    expect((await get("/api/exercises/password-strength")).status).toBe(400);
+    expect((await get("/api/exercises/password-strength?seed=abc")).status).toBe(400);
   });
 
   it("不存在的題目 → 404", async () => {
-    expect((await app.request("/api/exercises/nope?seed=1")).status).toBe(404);
+    expect((await get("/api/exercises/nope?seed=1")).status).toBe(404);
   });
 });
 
-describe("POST /api/exercises/:id/steps/:stepId/submit 交出一步", () => {
-  const path = "/api/exercises/password-strength/steps/prompt/submit";
+describe("作答", () => {
+  it("POST /api/attempts 開始作答 → 201，seed 由伺服器決定", async () => {
+    const res = await call("POST", "/api/attempts", { body: { exerciseId: "demo" } });
+    expect(res.status).toBe(201);
+    expect(await res.json()).toMatchObject({ exerciseId: "demo", exerciseVersion: 1, seed: 7, status: "in_progress" });
+  });
 
-  it("判分並回傳交出後才看得到的內容", async () => {
-    const res = await post(path, { version: password.version, answer: { selected: ["red-first"] } });
+  it("同一題已在作答中 → 409；不存在的題目 → 404；少了 exerciseId → 400", async () => {
+    await startDemo();
+    const again = await call("POST", "/api/attempts", { body: { exerciseId: "demo" } });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ error: "這題已經在作答中" });
+    expect((await call("POST", "/api/attempts", { body: { exerciseId: "nope" } })).status).toBe(404);
+    expect((await call("POST", "/api/attempts", { body: {} })).status).toBe(400);
+  });
+
+  it("暫存草稿 → GET /api/progress 看得到，別人看不到", async () => {
+    const id = await startDemo();
+    const res = await call("PUT", `/api/attempts/${id}/steps/t/draft`, { body: { answer: { text: "草稿" } } });
     expect(res.status).toBe(200);
-    const feedback = (await res.json()) as { score: number; options: { id: string; why: string }[] };
-    expect(feedback.score).toBe(1);
-    expect(feedback.options.find((o) => o.id === "red-first")!.why).toContain("紅燈");
+    const progress = (await (await get("/api/progress")).json()) as { attempts: { steps: Record<string, unknown> }[] };
+    expect(progress.attempts[0]!.steps.t).toEqual({ answer: { text: "草稿" }, submitted: false, selfCheck: [] });
+    expect(await (await get("/api/progress", BOB)).json()).toEqual({ version: 1, attempts: [] });
+  });
+
+  it("不能動別人的作答 → 404", async () => {
+    const id = await startDemo();
+    const res = await call("PUT", `/api/attempts/${id}/steps/t/draft`, { token: BOB, body: { answer: { text: "x" } } });
+    expect(res.status).toBe(404);
+    expect((await call("PUT", "/api/attempts/abc/steps/t/draft", { body: { answer: { text: "x" } } })).status).toBe(404);
+  });
+});
+
+describe("POST /api/attempts/:id/steps/:stepId/submit 交出一步", () => {
+  it("判分並回傳交出後才看得到的內容", async () => {
+    const id = await startDemo();
+    const res = await call("POST", `/api/attempts/${id}/steps/c/submit`, { body: { answer: { selected: ["a"] } } });
+    expect(res.status).toBe(200);
+    const attempt = (await res.json()) as { steps: { c: { submitted: boolean; feedback: { score: number; options: { id: string; why: string }[] } } } };
+    expect(attempt.steps.c.submitted).toBe(true);
+    expect(attempt.steps.c.feedback.score).toBe(1);
+    expect(attempt.steps.c.feedback.options.find((o) => o.id === "b")!.why).toBe("錯");
   });
 
   it("答案不合理 → 400，並說明原因", async () => {
-    const res = await post(path, { version: password.version, answer: { selected: ["vague", "red-first"] } });
+    const id = await startDemo();
+    const res = await call("POST", `/api/attempts/${id}/steps/c/submit`, { body: { answer: { selected: ["a", "b"] } } });
     expect(res.status).toBe(400);
     expect(await res.json()).toEqual({ error: "單選題只能選一個" });
   });
 
-  it("少了 version 或 answer → 400", async () => {
-    expect((await post(path, { answer: { selected: ["vague"] } })).status).toBe(400);
-    expect((await post(path, { version: 1 })).status).toBe(400);
+  it("少了 answer 或不是 JSON → 400", async () => {
+    const id = await startDemo();
+    expect((await call("POST", `/api/attempts/${id}/steps/c/submit`, { body: {} })).status).toBe(400);
+    expect((await call("POST", `/api/attempts/${id}/steps/c/submit`, { body: "這不是 JSON" })).status).toBe(400);
   });
 
-  it("不是 JSON → 400", async () => {
-    expect((await post(path, "這不是 JSON")).status).toBe(400);
+  it("已經交出的步驟不能再交 → 409", async () => {
+    const id = await startDemo();
+    await call("POST", `/api/attempts/${id}/steps/t/submit`, { body: { answer: { text: "一" } } });
+    const res = await call("POST", `/api/attempts/${id}/steps/t/submit`, { body: { answer: { text: "二" } } });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "這一步已經交出" });
   });
 
-  it("作答途中題目改版了（version 對不上）→ 409，請使用者重新開始", async () => {
-    const res = await post(path, { version: 99, answer: { selected: ["vague"] } });
+  it("作答途中題目改版了 → 409，請使用者重新開始", async () => {
+    const store = createStore(testDb.db());
+    const userId = await store.login({ uid: "uid-amy@example.com", email: "amy@example.com", name: "Amy" });
+    const old = await store.start(userId, { id: "demo", version: 0, stepIds: ["t", "c"] }, 1);
+    const res = await call("POST", `/api/attempts/${old.id}/steps/c/submit`, { body: { answer: { selected: ["a"] } } });
     expect(res.status).toBe(409);
     expect(await res.json()).toEqual({ error: "題目已經更新，請重新開始這題" });
   });
 
-  it("不存在的題目或步驟 → 404", async () => {
-    const body = { version: password.version, answer: { selected: ["x"] } };
-    expect((await post("/api/exercises/nope/steps/prompt/submit", body)).status).toBe(404);
-    expect((await post("/api/exercises/password-strength/steps/nope/submit", body)).status).toBe(404);
+  it("不存在的步驟 → 404", async () => {
+    const id = await startDemo();
+    expect((await call("POST", `/api/attempts/${id}/steps/nope/submit`, { body: { answer: { text: "x" } } })).status).toBe(404);
   });
 
   it("答案超過 100 KB → 413", async () => {
-    const res = await post("/api/exercises/password-strength/steps/behaviors/submit", {
-      version: password.version,
-      answer: { text: "很長".repeat(60_000) },
-    });
+    const id = await startDemo();
+    const res = await call("POST", `/api/attempts/${id}/steps/t/submit`, { body: { answer: { text: "很長".repeat(60_000) } } });
     expect(res.status).toBe(413);
+  });
+});
+
+describe("自評與交卷", () => {
+  it("交出後才能自評；勾選存起來", async () => {
+    const id = await startDemo();
+    const early = await call("PUT", `/api/attempts/${id}/steps/t/self-check`, { body: { checked: [0] } });
+    expect(early.status).toBe(409);
+    await call("POST", `/api/attempts/${id}/steps/t/submit`, { body: { answer: { text: "一" } } });
+    const res = await call("PUT", `/api/attempts/${id}/steps/t/self-check`, { body: { checked: [1, 0] } });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { steps: { t: { selfCheck: number[] } } }).steps.t.selfCheck).toEqual([0, 1]);
+    expect((await call("PUT", `/api/attempts/${id}/steps/t/self-check`, { body: { checked: ["a"] } })).status).toBe(400);
+  });
+
+  it("還有步驟沒交出 → 409；全部交出後交卷，算出總分", async () => {
+    const id = await startDemo();
+    const early = await call("POST", `/api/attempts/${id}/finish`);
+    expect(early.status).toBe(409);
+    expect(await early.json()).toEqual({ error: "還有步驟沒有交出" });
+    await call("POST", `/api/attempts/${id}/steps/t/submit`, { body: { answer: { text: "一" } } });
+    await call("POST", `/api/attempts/${id}/steps/c/submit`, { body: { answer: { selected: ["b"] } } });
+    const res = await call("POST", `/api/attempts/${id}/finish`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ status: "submitted", score: 0 });
+  });
+});
+
+describe("GET /api/exercises/:id/peers 看別人的答案", () => {
+  it("自己還沒交卷 → 403", async () => {
+    await finishDemo(BOB);
+    const res = await get("/api/exercises/demo/peers");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "交卷後才看得到別人的答案" });
+  });
+
+  it("交卷後看得到別人的文字答案和選擇題得分率，看不到自己的", async () => {
+    await finishDemo(BOB, "Bob 的答案");
+    await finishDemo(AMY, "Amy 的答案");
+    const res = await get("/api/exercises/demo/peers");
+    expect(res.status).toBe(200);
+    const view = (await res.json()) as { people: { name: string; answers: unknown }[]; stats: unknown };
+    expect(view.people.map((p) => [p.name, p.answers])).toEqual([["Bob", { t: { text: "Bob 的答案" } }]]);
+    expect(view.stats).toEqual({ c: { count: 1, average: 1 } });
+  });
+
+  it("不存在的題目 → 404", async () => {
+    expect((await get("/api/exercises/nope/peers")).status).toBe(404);
   });
 });
 
 describe("其他網址", () => {
   it("不存在的 API → 404 JSON", async () => {
-    const res = await app.request("/api/nope");
+    const res = await get("/api/nope");
     expect(res.status).toBe(404);
     expect(await res.json()).toEqual({ error: "找不到" });
   });

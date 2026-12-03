@@ -16,14 +16,23 @@
 ## 狀態
 
 - 階段 1（題目引擎）完成：讀題、格式驗證、判分、送到瀏覽器前拿掉答案（`src/engine/`）
-- 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁；進度先存在瀏覽器（`src/server/`、`src/web/`）
+- 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁
+- 階段 3（登入＋資料庫）完成：Google 登入（Firebase Auth）、白名單、作答存 Postgres、交卷後看別人的答案
+
+## 指令
+
+需要一個本機 Postgres。開發模式（`src/server/dev.ts`）不用 Firebase，在登入頁輸入任何 Email 就能登入
+（預設管理員 `admin@example.com`）；正式環境（`src/server/main.ts`）只接受 Firebase 登入，缺少變數就不啟動。
 
 ```bash
 npm install
+DATABASE_URL="postgres://postgres@localhost:5432/tdd_dojo_dev?sslmode=disable" npm run db:up   # 建立／更新資料表
 npm run dev            # 本機開發：http://localhost:5173（API 在 8787）
-npm run build && npm start   # 正式模式：http://localhost:8787
-npm test               # 單元測試
+export TEST_DATABASE_URL="postgres://postgres@localhost:5432/postgres?sslmode=disable"
+npm test               # 單元測試（每個測試檔自己開一個暫時的資料庫）
 npm run e2e            # 瀏覽器端到端測試（需要 Playwright）
 npm run check:content  # 檢查題目格式
 npm run check          # 型別檢查＋測試＋題目檢查（CI 也跑這個）
 ```
+
+正式環境需要的變數見 `.env.example`；`npm start` 會先用 dbmate 套用 migration 再啟動。

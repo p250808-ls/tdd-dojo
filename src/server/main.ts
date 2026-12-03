@@ -1,24 +1,35 @@
-// 正式啟動點：API＋提供打包好的網頁（dist/web）
-import { existsSync } from "node:fs";
-import { join } from "node:path";
-import { serve } from "@hono/node-server";
-import { serveStatic } from "@hono/node-server/serve-static";
+// 正式啟動點：Firebase 登入＋Postgres；變數放在 Railway Variables，缺少就不啟動
 import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
+import { firebaseVerifier } from "./auth.js";
+import { createDb } from "./db.js";
+import { emailList, exercisesDir, serveWithWeb } from "./serve.js";
+import { createStore } from "./store.js";
 
-const root = join(import.meta.dirname, "../..");
-const webDir = join(root, "dist/web");
-const exercises = await loadExercises(join(root, "content/exercises"));
-const app = createApp({ exercises });
-
-if (existsSync(webDir)) {
-  const relative = join("dist", "web");
-  app.use("/*", serveStatic({ root: relative }));
-  // 單頁應用：其他網址都回 index.html
-  app.get("*", serveStatic({ path: join(relative, "index.html") }));
+const required = ["DATABASE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID"] as const;
+const missing = required.filter((name) => !process.env[name]);
+if (missing.length > 0) {
+  console.error(`缺少環境變數：${missing.join(", ")}（請在 Railway 的 Variables 設定）`);
+  process.exit(1);
 }
+const env = process.env as Record<(typeof required)[number], string>;
 
-const port = Number(process.env.PORT ?? 8787);
-serve({ fetch: app.fetch, port }, () => {
-  console.log(`tdd-dojo 啟動：http://localhost:${port}（${exercises.length} 題）`);
+const adminEmails = emailList(process.env.ADMIN_EMAILS);
+if (adminEmails.length === 0) console.warn("提醒：沒有設定 ADMIN_EMAILS，目前沒有管理員");
+
+const exercises = await loadExercises(exercisesDir);
+const app = createApp({
+  exercises,
+  store: createStore(createDb(env.DATABASE_URL)),
+  verifyToken: firebaseVerifier(env.FIREBASE_PROJECT_ID),
+  adminEmails,
+  clientConfig: {
+    firebase: {
+      apiKey: env.FIREBASE_API_KEY,
+      authDomain: env.FIREBASE_AUTH_DOMAIN,
+      projectId: env.FIREBASE_PROJECT_ID,
+    },
+  },
 });
+
+serveWithWeb(app, `${exercises.length} 題，管理員 ${adminEmails.length} 人`);

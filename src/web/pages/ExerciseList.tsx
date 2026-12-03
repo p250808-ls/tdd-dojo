@@ -1,19 +1,19 @@
-import { type ExerciseSummary, fetchExercises } from "../api.js";
-import { exerciseStatus, type Progress } from "../progress.js";
+import { type ExerciseSummary, api } from "../api.js";
+import { exerciseStatus, type Progress } from "../../engine/progress.js";
 import { useAsync, formatTime } from "../useAsync.js";
 import { hrefFor } from "../useRoute.js";
 
 const LEVELS = ["", "入門", "進階", "挑戰"];
 
-export function ExerciseList({ progress }: { progress: Progress }) {
-  const state = useAsync(fetchExercises, []);
+export function ExerciseList({ progress, name }: { progress: Progress; name: string }) {
+  const state = useAsync(api.exercises, []);
   if (state.status === "loading") return <p className="muted">載入中…</p>;
   if (state.status === "error") return <p className="error">{state.error.message}</p>;
 
   return (
     <div className="list-page">
       <section className="intro">
-        <h1>用 TDD 的方式思考，再交給 AI 實作</h1>
+        <h1>{name}，今天練哪一題？</h1>
         <p>
           每一題都是一段真實的需求。你要找出要驗證的行為、排出測試的順序、下指令給 AI，
           再檢查 AI 交回來的成果。不用寫程式，練的是思考。

@@ -1,46 +1,68 @@
 import { useState } from "react";
-import { ApiError, type PublicExercise, fetchExercise, submitAnswer } from "../api.js";
+import { ApiError, type PublicExercise, api } from "../api.js";
 import { Markdown } from "../Markdown.js";
-import {
-  type Attempt,
-  type ExerciseRef,
-  type Progress,
-  currentStepIndex,
-  finishAttempt,
-  latestAttempt,
-  recordSubmission,
-  saveDraft,
-  setSelfCheck,
-  startAttempt,
-} from "../progress.js";
+import { type Attempt, type ExerciseRef, type Progress, currentStepIndex, latestAttempt } from "../../engine/progress.js";
 import { initialAnswer, isReady } from "../steps/answers.js";
 import { StepFeedbackView } from "../steps/StepFeedbackView.js";
 import { StepInput } from "../steps/StepInput.js";
-import { newAttemptInit, useAsync } from "../useAsync.js";
+import { useAsync } from "../useAsync.js";
+import type { ProgressActions, SaveStatus } from "../useProgress.js";
 import { hrefFor, navigate } from "../useRoute.js";
 
-type Update = (change: (p: Progress) => Progress) => void;
+interface Props {
+  id: string;
+  progress: Progress;
+  actions: ProgressActions;
+  saveStatus: SaveStatus;
+}
 
-export function ExercisePage({ id, progress, update }: { id: string; progress: Progress; update: Update }) {
+export function ExercisePage({ id, progress, actions, saveStatus }: Props) {
   const attempt = latestAttempt(progress, id);
   const seed = attempt?.status === "in_progress" ? attempt.seed : 0;
-  const state = useAsync(() => fetchExercise(id, seed), [id, seed]);
+  const state = useAsync(() => api.exercise(id, seed), [id, seed]);
 
   if (state.status === "loading") return <p className="muted">載入中…</p>;
   if (state.status === "error") return <p className="error">{state.error.message}</p>;
 
   const exercise = state.data;
   const ref: ExerciseRef = { id, version: exercise.version, stepIds: exercise.steps.map((s) => s.id) };
-  const start = () => update((p) => startAttempt(p, ref, newAttemptInit()));
+  const start = () => actions.start(id);
 
   if (!attempt || attempt.status === "submitted" || attempt.exerciseVersion !== exercise.version) {
     return <Intro exercise={exercise} attempt={attempt} onStart={start} />;
   }
-  return <Workspace exercise={exercise} attempt={attempt} exerciseRef={ref} update={update} onRestart={start} />;
+  return (
+    <Workspace
+      exercise={exercise}
+      attempt={attempt}
+      exerciseRef={ref}
+      actions={actions}
+      saveStatus={saveStatus}
+      onRestart={start}
+    />
+  );
 }
 
-function Intro({ exercise, attempt, onStart }: { exercise: PublicExercise; attempt?: Attempt; onStart: () => void }) {
+function Intro({
+  exercise,
+  attempt,
+  onStart,
+}: {
+  exercise: PublicExercise;
+  attempt?: Attempt;
+  onStart: () => Promise<void>;
+}) {
   const outdated = attempt?.status === "in_progress";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const start = () => {
+    setBusy(true);
+    setError(null);
+    onStart().catch((e: Error) => {
+      setError(e.message);
+      setBusy(false);
+    });
+  };
   return (
     <div className="intro-page">
       <a href={hrefFor({ page: "list" })} className="back">
@@ -58,7 +80,7 @@ function Intro({ exercise, attempt, onStart }: { exercise: PublicExercise; attem
       </ul>
       {outdated && <p className="status-outdated">這題的內容已經更新，之前的作答無法繼續，請重新開始。</p>}
       <div className="actions">
-        <button type="button" className="primary" onClick={onStart}>
+        <button type="button" className="primary" disabled={busy} onClick={start}>
           {attempt ? "重新開始" : "開始作答"}
         </button>
         {attempt?.status === "submitted" && (
@@ -67,6 +89,7 @@ function Intro({ exercise, attempt, onStart }: { exercise: PublicExercise; attem
           </a>
         )}
       </div>
+      {error && <p className="error">{error}</p>}
     </div>
   );
 }
@@ -75,14 +98,16 @@ function Workspace({
   exercise,
   attempt,
   exerciseRef,
-  update,
+  actions,
+  saveStatus,
   onRestart,
 }: {
   exercise: PublicExercise;
   attempt: Attempt;
   exerciseRef: ExerciseRef;
-  update: Update;
-  onRestart: () => void;
+  actions: ProgressActions;
+  saveStatus: SaveStatus;
+  onRestart: () => Promise<void>;
 }) {
   const current = currentStepIndex(attempt, exerciseRef);
   const allDone = current === exercise.steps.length;
@@ -108,8 +133,7 @@ function Workspace({
     setSending(true);
     setError(null);
     try {
-      const feedback = await submitAnswer(exercise.id, step.id, exercise.version, answer);
-      update((p) => recordSubmission(p, attempt.id, step.id, answer, feedback));
+      await actions.submit(attempt, step.id, answer);
       setConfirming(false);
     } catch (e) {
       setError(e as Error);
@@ -118,9 +142,16 @@ function Workspace({
     }
   };
 
-  const finish = () => {
-    update((p) => finishAttempt(p, attempt.id, exerciseRef, new Date().toISOString()));
-    navigate({ page: "review", id: exercise.id });
+  const finish = async () => {
+    setSending(true);
+    setError(null);
+    try {
+      await actions.finish(attempt);
+      navigate({ page: "review", id: exercise.id });
+    } catch (e) {
+      setError(e as Error);
+      setSending(false);
+    }
   };
 
   return (
@@ -155,8 +186,9 @@ function Workspace({
             step={step}
             answer={answer}
             locked={submitted}
-            onChange={(a) => update((p) => saveDraft(p, attempt.id, step.id, a))}
+            onChange={(a) => actions.draft(attempt, step.id, a)}
           />
+          {!submitted && <SaveIndicator status={saveStatus} />}
 
           {!submitted && (
             <div className="submit-area">
@@ -184,7 +216,7 @@ function Workspace({
                 <div className="error">
                   {error.message}
                   {error instanceof ApiError && error.status === 409 && (
-                    <button type="button" onClick={onRestart}>
+                    <button type="button" onClick={() => void onRestart()}>
                       重新開始
                     </button>
                   )}
@@ -199,7 +231,7 @@ function Workspace({
                 step={step}
                 feedback={record.feedback}
                 selfCheck={record.selfCheck}
-                onSelfCheck={(c) => update((p) => setSelfCheck(p, attempt.id, step.id, c))}
+                onSelfCheck={(c) => actions.selfCheck(attempt, step.id, c)}
               />
               <div className="next-area">
                 {viewIndex < exercise.steps.length - 1 ? (
@@ -208,12 +240,13 @@ function Workspace({
                   </button>
                 ) : (
                   allDone && (
-                    <button type="button" className="primary" onClick={finish}>
+                    <button type="button" className="primary" disabled={sending} onClick={finish}>
                       交卷
                     </button>
                   )
                 )}
               </div>
+              {error && <div className="error">{error.message}</div>}
             </>
           )}
         </section>
@@ -252,4 +285,10 @@ function Stepper(props: {
       })}
     </ol>
   );
+}
+
+function SaveIndicator({ status }: { status: SaveStatus }) {
+  if (status === "idle") return null;
+  const text = { saving: "暫存中…", saved: "已暫存", error: "暫存失敗，請檢查網路" }[status];
+  return <div className={`save-status${status === "error" ? " error-text" : ""}`}>{text}</div>;
 }

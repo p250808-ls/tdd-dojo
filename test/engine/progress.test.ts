@@ -8,10 +8,11 @@ import {
   latestAttempt,
   parseProgress,
   recordSubmission,
+  replaceAttempt,
   saveDraft,
   setSelfCheck,
   startAttempt,
-} from "../../src/web/progress.js";
+} from "../../src/engine/progress.js";
 
 const ex: ExerciseRef = { id: "cart", version: 1, stepIds: ["t", "o", "c"] };
 const T0 = "2026-12-03T10:00:00+08:00";
@@ -163,5 +164,21 @@ describe("從 localStorage 讀回來", () => {
     ["格式不對", JSON.stringify({ version: 99 })],
   ])("%s → 空的進度，不會讓網頁壞掉", (_name, raw) => {
     expect(parseProgress(raw)).toEqual(emptyProgress());
+  });
+});
+
+describe("replaceAttempt 用伺服器回傳的作答更新進度", () => {
+  const base = { exerciseId: "demo", exerciseVersion: 1, seed: 1, status: "in_progress" as const, startedAt: T1, steps: {} };
+
+  it("同 id 的換掉，位置不變", () => {
+    const p = { version: 1 as const, attempts: [{ ...base, id: "a1" }, { ...base, id: "a2" }] };
+    const next = replaceAttempt(p, { ...base, id: "a1", status: "submitted" });
+    expect(next.attempts.map((a) => [a.id, a.status])).toEqual([["a1", "submitted"], ["a2", "in_progress"]]);
+  });
+
+  it("新的加在最後；同一題其他作答中的紀錄拿掉（伺服器已經作廢）", () => {
+    const p = { version: 1 as const, attempts: [{ ...base, id: "a1" }, { ...base, id: "a2", exerciseId: "other" }] };
+    const next = replaceAttempt(p, { ...base, id: "a3", exerciseVersion: 2 });
+    expect(next.attempts.map((a) => a.id)).toEqual(["a2", "a3"]);
   });
 });

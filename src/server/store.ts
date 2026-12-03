@@ -1,0 +1,213 @@
+import type { Selectable, Transaction } from "kysely";
+import { type Attempt, type ExerciseRef, type Progress, ProgressError, type StepRecord } from "../engine/progress.js";
+import type { StepFeedback } from "../engine/submit.js";
+import type { AuthUser } from "./auth.js";
+import type { Database, Db } from "./db.js";
+
+/** 找不到資料，或不是自己的（不讓人知道別人的作答存在） */
+export class NotFoundError extends Error {}
+
+export interface Peer {
+  name: string;
+  attempt: Attempt;
+}
+
+type AttemptRow = Selectable<Database["attempts"]>;
+type StepRow = Selectable<Database["step_answers"]>;
+type Executor = Db | Transaction<Database>;
+
+/** 資料庫存取；作答規則用 engine/progress.ts 的純函式檢查，這裡只負責讀寫 */
+export function createStore(db: Db) {
+  return {
+    async isAllowed(email: string): Promise<boolean> {
+      const row = await db
+        .selectFrom("allowed_emails")
+        .select("email")
+        .where("email", "=", email.toLowerCase())
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /** 登入：建立或更新使用者，回傳使用者 id */
+    async login(user: AuthUser): Promise<string> {
+      const row = await db
+        .insertInto("users")
+        .values({ firebase_uid: user.uid, email: user.email, display_name: user.name, last_login_at: new Date() })
+        .onConflict((oc) =>
+          oc.column("email").doUpdateSet({ firebase_uid: user.uid, display_name: user.name, last_login_at: new Date() }),
+        )
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+
+    /** 自己的作答紀錄（不含作廢的），依開始時間排列 */
+    async progress(userId: string): Promise<Progress> {
+      const rows = await db
+        .selectFrom("attempts")
+        .selectAll()
+        .where("user_id", "=", userId)
+        .where("status", "!=", "abandoned")
+        .orderBy("id")
+        .execute();
+      return { version: 1, attempts: await withSteps(db, rows) };
+    },
+
+    /** 開始作答；同一版已在作答中就拒絕，舊版的作答中紀錄改成作廢 */
+    async start(userId: string, exercise: ExerciseRef, seed: number): Promise<Attempt> {
+      return db.transaction().execute(async (tx) => {
+        const current = await tx
+          .selectFrom("attempts")
+          .select(["id", "exercise_version"])
+          .where("user_id", "=", userId)
+          .where("exercise_id", "=", exercise.id)
+          .where("status", "=", "in_progress")
+          .forUpdate()
+          .executeTakeFirst();
+        if (current?.exercise_version === exercise.version) throw new ProgressError("這題已經在作答中");
+        if (current) await tx.updateTable("attempts").set({ status: "abandoned" }).where("id", "=", current.id).execute();
+        const row = await tx
+          .insertInto("attempts")
+          .values({
+            user_id: userId,
+            exercise_id: exercise.id,
+            exercise_version: exercise.version,
+            seed,
+            started_at: new Date(),
+          })
+          .returningAll()
+          .executeTakeFirstOrThrow();
+        return toAttempt(row, []);
+      });
+    },
+
+    /** 用作答規則改一筆自己的作答，存回資料庫並回傳改好的作答 */
+    async change(userId: string, attemptId: string, change: (p: Progress) => Progress): Promise<Attempt> {
+      if (!/^\d{1,18}$/.test(attemptId)) throw new NotFoundError("找不到這次作答");
+      return db.transaction().execute(async (tx) => {
+        const row = await tx
+          .selectFrom("attempts")
+          .selectAll()
+          .where("id", "=", attemptId)
+          .where("user_id", "=", userId)
+          .where("status", "!=", "abandoned")
+          .forUpdate()
+          .executeTakeFirst();
+        if (!row) throw new NotFoundError("找不到這次作答");
+        const [before] = await withSteps(tx, [row]);
+        const after = change({ version: 1, attempts: [before!] }).attempts.find((a) => a.id === attemptId)!;
+        await save(tx, before!, after);
+        const [saved] = await withSteps(tx, [
+          await tx.selectFrom("attempts").selectAll().where("id", "=", attemptId).executeTakeFirstOrThrow(),
+        ]);
+        return saved!;
+      });
+    },
+
+    /** 這題至少交卷過一次 */
+    async hasSubmitted(userId: string, exerciseId: string): Promise<boolean> {
+      const row = await db
+        .selectFrom("attempts")
+        .select("id")
+        .where("user_id", "=", userId)
+        .where("exercise_id", "=", exerciseId)
+        .where("status", "=", "submitted")
+        .executeTakeFirst();
+      return row !== undefined;
+    },
+
+    /** 其他人在這一版「最新一次交卷」的作答，最近交卷的排前面 */
+    async peers(userId: string, exercise: ExerciseRef): Promise<Peer[]> {
+      const latest = await db
+        .selectFrom("attempts")
+        .selectAll()
+        .distinctOn("user_id")
+        .where("user_id", "!=", userId)
+        .where("exercise_id", "=", exercise.id)
+        .where("exercise_version", "=", exercise.version)
+        .where("status", "=", "submitted")
+        .orderBy("user_id")
+        .orderBy("submitted_at", "desc")
+        .orderBy("id", "desc")
+        .execute();
+      latest.sort((a, b) => b.submitted_at!.getTime() - a.submitted_at!.getTime() || Number(b.id) - Number(a.id));
+      const names = new Map<string, string>();
+      if (latest.length > 0) {
+        const users = await db
+          .selectFrom("users")
+          .select(["id", "display_name"])
+          .where("id", "in", latest.map((a) => a.user_id))
+          .execute();
+        for (const u of users) names.set(u.id, u.display_name);
+      }
+      const attempts = await withSteps(db, latest);
+      return latest.map((row, i) => ({ name: names.get(row.user_id) ?? "", attempt: attempts[i]! }));
+    },
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;
+
+async function withSteps(db: Executor, rows: AttemptRow[]): Promise<Attempt[]> {
+  if (rows.length === 0) return [];
+  const steps = await db
+    .selectFrom("step_answers")
+    .selectAll()
+    .where("attempt_id", "in", rows.map((r) => r.id))
+    .execute();
+  return rows.map((row) =>
+    toAttempt(
+      row,
+      steps.filter((s) => s.attempt_id === row.id),
+    ),
+  );
+}
+
+function toAttempt(row: AttemptRow, steps: StepRow[]): Attempt {
+  const attempt: Attempt = {
+    id: row.id,
+    exerciseId: row.exercise_id,
+    exerciseVersion: row.exercise_version,
+    seed: row.seed,
+    status: row.status === "submitted" ? "submitted" : "in_progress",
+    startedAt: row.started_at.toISOString(),
+    steps: {},
+  };
+  if (row.status === "submitted") {
+    attempt.submittedAt = row.submitted_at!.toISOString();
+    attempt.score = row.score === null ? null : Number(row.score);
+  }
+  for (const s of steps) {
+    const record: StepRecord = { answer: s.answer, submitted: s.submitted, selfCheck: s.self_check };
+    if (s.feedback !== null) record.feedback = s.feedback as StepFeedback;
+    attempt.steps[s.step_id] = record;
+  }
+  return attempt;
+}
+
+/** 只寫入有變的部分 */
+async function save(tx: Transaction<Database>, before: Attempt, after: Attempt): Promise<void> {
+  if (after.status !== before.status) {
+    await tx
+      .updateTable("attempts")
+      .set({ status: after.status, score: after.score ?? null, submitted_at: after.submittedAt ?? null })
+      .where("id", "=", after.id)
+      .execute();
+  }
+  for (const [stepId, record] of Object.entries(after.steps)) {
+    if (JSON.stringify(record) === JSON.stringify(before.steps[stepId])) continue;
+    const values = {
+      answer: JSON.stringify(record.answer ?? null),
+      submitted: record.submitted,
+      score: record.feedback?.score ?? null,
+      feedback: record.feedback ? JSON.stringify(record.feedback) : null,
+      self_check: JSON.stringify(record.selfCheck),
+      updated_at: new Date(),
+    };
+    await tx
+      .insertInto("step_answers")
+      .values({ attempt_id: after.id, step_id: stepId, ...values })
+      .onConflict((oc) => oc.columns(["attempt_id", "step_id"]).doUpdateSet(values))
+      .execute();
+  }
+}

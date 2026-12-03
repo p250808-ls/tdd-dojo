@@ -1,21 +1,98 @@
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { z } from "zod";
-import { AnswerError, type Exercise, submitStep, toPublicExercise } from "../engine/index.js";
+import {
+  AnswerError,
+  type Exercise,
+  type ExerciseRef,
+  ProgressError,
+  finishAttempt,
+  recordSubmission,
+  saveDraft,
+  setSelfCheck,
+  submitStep,
+  toPublicExercise,
+} from "../engine/index.js";
+import { AuthError, type VerifyToken } from "./auth.js";
+import { peerView } from "./peers.js";
+import { NotFoundError, type Store } from "./store.js";
 
 const MAX_BODY_BYTES = 100 * 1024;
 
-const submitBody = z.object({
-  version: z.int(),
-  answer: z.unknown().refine((v) => v !== undefined),
-});
+export interface AppOptions {
+  exercises: Exercise[];
+  store: Store;
+  verifyToken: VerifyToken;
+  /** 管理員（不用列在白名單也能登入），小寫 Email */
+  adminEmails: string[];
+  /** 前端登入用的設定（GET /api/config 原樣回傳，不放秘密） */
+  clientConfig: unknown;
+  /** 排序題打亂用的 seed，測試時可以固定 */
+  seed?: () => number;
+}
+
+interface Me {
+  userId: string;
+  email: string;
+  name: string;
+  isAdmin: boolean;
+}
+
+type Env = { Variables: { me: Me } };
+
+const answerBody = z.object({ answer: z.unknown().refine((v) => v !== undefined) });
+const startBody = z.object({ exerciseId: z.string() });
+const selfCheckBody = z.object({ checked: z.array(z.int().min(0)).max(50) });
+
+class BadRequest extends Error {}
 
 /** API（不含提供網頁檔案的部分，那在 main.ts） */
-export function createApp(options: { exercises: Exercise[] }): Hono {
+export function createApp(options: AppOptions): Hono<Env> {
+  const { store } = options;
   const byId = new Map(options.exercises.map((e) => [e.id, e]));
-  const app = new Hono();
+  const admins = new Set(options.adminEmails.map((e) => e.toLowerCase()));
+  const newSeed = options.seed ?? (() => Math.floor(Math.random() * 2 ** 31));
+  const refOf = (e: Exercise): ExerciseRef => ({ id: e.id, version: e.version, stepIds: e.steps.map((s) => s.id) });
+
+  const app = new Hono<Env>();
+
+  app.onError((error, c) => {
+    if (error instanceof BadRequest || error instanceof AnswerError) return c.json({ error: error.message }, 400);
+    if (error instanceof NotFoundError) return c.json({ error: error.message }, 404);
+    if (error instanceof ProgressError) return c.json({ error: error.message }, 409);
+    console.error("API 錯誤：", error instanceof Error ? error.message : error);
+    return c.json({ error: "伺服器發生錯誤" }, 500);
+  });
 
   app.get("/api/health", (c) => c.json({ ok: true }));
+  app.get("/api/config", (c) => c.json(options.clientConfig));
+
+  // 以下都要登入，而且在白名單（或是管理員）
+  app.use("/api/*", async (c, next) => {
+    const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
+    if (!token) return c.json({ error: "請先登入" }, 401);
+    let user;
+    try {
+      user = await options.verifyToken(token);
+    } catch (error) {
+      if (error instanceof AuthError) return c.json({ error: error.message }, 401);
+      throw error;
+    }
+    const isAdmin = admins.has(user.email);
+    if (!isAdmin && !(await store.isAllowed(user.email))) {
+      return c.json({ error: "尚未開通，請聯絡管理員" }, 403);
+    }
+    const userId = await store.login(user);
+    c.set("me", { userId, email: user.email, name: user.name, isAdmin });
+    await next();
+  });
+
+  app.use("/api/*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "答案太長了" }, 413) }));
+
+  app.get("/api/me", (c) => {
+    const { email, name, isAdmin } = c.get("me");
+    return c.json({ email, name, isAdmin });
+  });
 
   app.get("/api/exercises", (c) =>
     c.json(
@@ -41,36 +118,79 @@ export function createApp(options: { exercises: Exercise[] }): Hono {
     return c.json(toPublicExercise(exercise, seed));
   });
 
-  app.post(
-    "/api/exercises/:id/steps/:stepId/submit",
-    bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "答案太長了" }, 413) }),
-    async (c) => {
-      const exercise = byId.get(c.req.param("id"));
-      const step = exercise?.steps.find((s) => s.id === c.req.param("stepId"));
-      if (!exercise || !step) return c.json({ error: "找不到這題或這一步" }, 404);
+  app.get("/api/exercises/:id/peers", async (c) => {
+    const exercise = byId.get(c.req.param("id"));
+    if (!exercise) return c.json({ error: "找不到這題" }, 404);
+    const { userId } = c.get("me");
+    if (!(await store.hasSubmitted(userId, exercise.id))) {
+      return c.json({ error: "交卷後才看得到別人的答案" }, 403);
+    }
+    return c.json(peerView(exercise, await store.peers(userId, refOf(exercise))));
+  });
 
-      let json: unknown;
-      try {
-        json = await c.req.json();
-      } catch {
-        return c.json({ error: "內容不是 JSON" }, 400);
-      }
-      const body = submitBody.safeParse(json);
-      if (!body.success) return c.json({ error: "需要 version 和 answer" }, 400);
-      if (body.data.version !== exercise.version) {
-        return c.json({ error: "題目已經更新，請重新開始這題" }, 409);
-      }
+  app.get("/api/progress", async (c) => c.json(await store.progress(c.get("me").userId)));
 
-      try {
-        return c.json(submitStep(step, body.data.answer));
-      } catch (error) {
-        if (error instanceof AnswerError) return c.json({ error: error.message }, 400);
-        throw error;
-      }
-    },
-  );
+  app.post("/api/attempts", async (c) => {
+    const { exerciseId } = await parseBody(c, startBody, "需要 exerciseId");
+    const exercise = byId.get(exerciseId);
+    if (!exercise) return c.json({ error: "找不到這題" }, 404);
+    return c.json(await store.start(c.get("me").userId, refOf(exercise), newSeed()), 201);
+  });
+
+  /** 找出這次作答對應的題目和步驟；題目已改版就不能繼續 */
+  async function locate(c: Context<Env>) {
+    const { userId } = c.get("me");
+    const attemptId = c.req.param("id")!;
+    const attempt = (await store.progress(userId)).attempts.find((a) => a.id === attemptId);
+    if (!attempt) throw new NotFoundError("找不到這次作答");
+    const exercise = byId.get(attempt.exerciseId);
+    if (!exercise || exercise.version !== attempt.exerciseVersion) {
+      throw new ProgressError("題目已經更新，請重新開始這題");
+    }
+    const stepId = c.req.param("stepId");
+    const step = stepId === undefined ? undefined : exercise.steps.find((s) => s.id === stepId);
+    if (stepId !== undefined && !step) throw new NotFoundError("找不到這一步");
+    return { userId, attemptId, exercise, step: step! };
+  }
+
+  app.put("/api/attempts/:id/steps/:stepId/draft", async (c) => {
+    const { userId, attemptId, step } = await locate(c);
+    const { answer } = await parseBody(c, answerBody, "需要 answer");
+    return c.json(await store.change(userId, attemptId, (p) => saveDraft(p, attemptId, step.id, answer)));
+  });
+
+  app.post("/api/attempts/:id/steps/:stepId/submit", async (c) => {
+    const { userId, attemptId, step } = await locate(c);
+    const { answer } = await parseBody(c, answerBody, "需要 answer");
+    const feedback = submitStep(step, answer);
+    return c.json(await store.change(userId, attemptId, (p) => recordSubmission(p, attemptId, step.id, answer, feedback)));
+  });
+
+  app.put("/api/attempts/:id/steps/:stepId/self-check", async (c) => {
+    const { userId, attemptId, step } = await locate(c);
+    const { checked } = await parseBody(c, selfCheckBody, "checked 必須是數字清單");
+    return c.json(await store.change(userId, attemptId, (p) => setSelfCheck(p, attemptId, step.id, checked)));
+  });
+
+  app.post("/api/attempts/:id/finish", async (c) => {
+    const { userId, attemptId, exercise } = await locate(c);
+    const now = new Date().toISOString();
+    return c.json(await store.change(userId, attemptId, (p) => finishAttempt(p, attemptId, refOf(exercise), now)));
+  });
 
   app.all("/api/*", (c) => c.json({ error: "找不到" }, 404));
 
   return app;
+}
+
+async function parseBody<T>(c: Context<Env>, schema: z.ZodType<T>, message: string): Promise<T> {
+  let json: unknown;
+  try {
+    json = await c.req.json();
+  } catch {
+    throw new BadRequest("內容不是 JSON");
+  }
+  const body = schema.safeParse(json);
+  if (!body.success) throw new BadRequest(message);
+  return body.data;
 }

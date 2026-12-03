@@ -175,3 +175,28 @@ details.requirement summary { cursor: pointer; font-weight: 600; }
   .step-card { padding: 1rem; }
   .tagline { display: none; }
 }
+
+/* 登入 */
+.topbar .signout { margin-left: auto; font-size: 0.85rem; padding: 0.2rem 0.7rem; }
+.login-page { max-width: 34rem; margin: 2.5rem auto; text-align: center; }
+.login-page .primary.google { font-size: 1.05rem; padding: 0.7rem 1.6rem; margin: 1rem 0; }
+.dev-login { display: grid; gap: 0.7rem; justify-items: center; margin: 1rem 0; }
+.dev-login label { display: grid; gap: 0.3rem; text-align: left; }
+.dev-login input { font: inherit; padding: 0.5rem 0.7rem; border: 1px solid var(--line); border-radius: 8px; min-width: 18rem; }
+.small { font-size: 0.85rem; }
+
+/* 暫存狀態 */
+.save-status { font-size: 0.8rem; color: var(--muted); margin-top: 0.3rem; text-align: right; }
+.error-text { color: var(--red); }
+
+/* 別人的答案 */
+.peer-summary { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin-top: 0.5rem; font-size: 0.9rem; }
+.peer-chip { background: var(--accent-soft); color: var(--accent); border-radius: 99px; padding: 0.05rem 0.6rem; }
+.peer-stat { margin-top: 1rem; color: var(--muted); font-size: 0.92rem; }
+.peer-answers { margin-top: 1rem; border-top: 1px dashed var(--line); padding-top: 0.6rem; }
+.peer-answers summary { cursor: pointer; font-weight: 600; color: var(--accent); }
+.peer-answer { margin-top: 0.7rem; }
+.peer-name { font-weight: 600; font-size: 0.9rem; }
+.peer-text { white-space: pre-wrap; background: var(--bg); border-radius: 8px; padding: 0.6rem 0.8rem; margin: 0.3rem 0 0; font-family: inherit; }
+.peer-text.mono { font-family: var(--mono); font-size: 0.85rem; }
+.peer-order { margin: 0.3rem 0 0; padding-left: 1.4rem; }

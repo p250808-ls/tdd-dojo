@@ -1,6 +1,7 @@
-// 瀏覽器端到端測試：從題目列表把第 1 題完整做完（需先 npm run build）
-// 用法：node test/e2e/flow.mjs [截圖資料夾]
-import { spawn } from "node:child_process";
+// 瀏覽器端到端測試：登入後把第 1 題完整做完，交卷後看到別人的答案（需先 npm run build）
+// 用開發模式的伺服器（src/server/dev.ts，輸入 Email 就能登入）和一個全新的資料庫。
+// 用法：TEST_DATABASE_URL=... node test/e2e/flow.mjs [截圖資料夾]
+import { execFileSync, spawn } from "node:child_process";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 
@@ -11,9 +12,23 @@ const PORT = 8799;
 const BASE = `http://localhost:${PORT}`;
 const shotDir = process.argv[2];
 
+// 全新的資料庫：先刪再建，套用 migration
+if (!process.env.TEST_DATABASE_URL) throw new Error("需要設定 TEST_DATABASE_URL");
+const dbUrl = new URL(process.env.TEST_DATABASE_URL);
+dbUrl.pathname = "/tdd_dojo_e2e";
+const DATABASE_URL = dbUrl.toString();
+const dbmate = (...args) => execFileSync("node_modules/.bin/dbmate", ["--no-dump-schema", ...args], { env: { ...process.env, DATABASE_URL }, stdio: "ignore" });
+dbmate("drop");
+dbmate("up");
+const pg = createRequire(import.meta.url)("pg");
+const db = new pg.Client({ connectionString: DATABASE_URL });
+await db.connect();
+await db.query("insert into allowed_emails (email, added_by) values ('bob@example.com', 'e2e')");
+await db.end();
+
 // detached：伺服器自成一個程序群組，結束時整組關掉（tsx 會再開子程序）
-const server = spawn("node_modules/.bin/tsx", ["src/server/main.ts"], {
-  env: { ...process.env, PORT: String(PORT) },
+const server = spawn("node_modules/.bin/tsx", ["src/server/dev.ts"], {
+  env: { ...process.env, PORT: String(PORT), DATABASE_URL, ADMIN_EMAILS: "amy@example.com" },
   stdio: "ignore",
   detached: true,
 });
@@ -41,6 +56,37 @@ async function submitStep(page) {
   await page.getByLabel("回饋").waitFor();
 }
 
+async function login(page, email) {
+  await page.getByLabel(/Email/).fill(email);
+  await page.getByRole("button", { name: "登入" }).click();
+}
+
+/** Bob 直接用 API 把第 1 題做完（每步交一個合格的答案） */
+async function bobFinishesExercise1() {
+  const call = async (method, path, body) => {
+    const res = await fetch(`${BASE}${path}`, {
+      method,
+      headers: { authorization: "Bearer dev:bob@example.com", "content-type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    assert.ok(res.ok, `${method} ${path} → ${res.status}`);
+    return res.json();
+  };
+  const attempt = await call("POST", "/api/attempts", { exerciseId: "password-strength" });
+  const ex = await call("GET", `/api/exercises/password-strength?seed=${attempt.seed}`);
+  for (const step of ex.steps) {
+    const answer = {
+      text: { text: `Bob 在「${step.title}」的答案` },
+      order: { order: step.items?.map((i) => i.id) },
+      choice: { selected: [step.options?.[0]?.id] },
+      review: { selected: [step.options?.[0]?.id] },
+      cli: { pasted: "Bob 貼的輸出" },
+    }[step.type];
+    await call("POST", `/api/attempts/${attempt.id}/steps/${step.id}/submit`, { answer });
+  }
+  await call("POST", `/api/attempts/${attempt.id}/finish`);
+}
+
 let browser;
 try {
   await waitForServer();
@@ -52,8 +98,18 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
-  // 題目列表
+  // 沒開通的帳號進不來
+  console.log("…沒開通的帳號進不來");
   await page.goto(BASE);
+  await login(page, "eve@example.com");
+  await page.getByText("尚未開通").waitFor();
+  await shot(page, "00-not-allowed");
+  await page.getByRole("button", { name: "換一個帳號登入" }).click();
+  errors.length = 0; // 上面的 403 是預期的，瀏覽器會記成錯誤
+
+  // 登入後看到題目列表
+  console.log("…登入後看到題目列表");
+  await login(page, "amy@example.com");
   await page.getByText("密碼強度檢查").waitFor();
   assert.equal(await page.locator(".card").count(), 5, "應該有 5 題");
   await shot(page, "01-list");
@@ -69,7 +125,8 @@ try {
   await page.getByLabel("你的答案").fill("abc1234 → 太短\nabcd1234 → 通過");
   await shot(page, "02-step1");
 
-  // 重新整理：答案和步驟都要保留
+  // 存到伺服器後重新整理：答案和步驟都要保留
+  await page.getByText("已暫存").waitFor();
   await page.reload();
   assert.equal(await page.getByLabel("你的答案").inputValue(), "abc1234 → 太短\nabcd1234 → 通過", "重新整理後暫存的答案還在");
   await submitStep(page);
@@ -135,11 +192,23 @@ try {
   await shot(page, "08a-verify-feedback");
   await page.getByRole("button", { name: "交卷" }).click();
 
-  // 回顧頁
+  // 回顧頁：還沒有別人交卷
   console.log("…回顧頁");
   await page.getByText(/總分 \d+(\.\d+)? 分/).waitFor();
   assert.equal(await page.locator(".step-card.review").count(), 7, "回顧頁列出 7 步");
+  await page.getByText("還沒有其他人交卷").waitFor();
   await shot(page, "08-review");
+
+  // Bob 也交卷後，重新整理就看得到 Bob 的答案
+  console.log("…Bob 交卷後看得到他的答案");
+  await bobFinishesExercise1();
+  await page.reload();
+  await page.locator(".peer-chip", { hasText: "bob" }).waitFor();
+  const peers = page.locator('[data-step="behaviors"] .peer-answers');
+  await peers.getByText("看看別人怎麼答（1 人）").click();
+  await peers.getByText("Bob 在「找出要驗證的行為」的答案").waitFor();
+  await page.locator('[data-step="prompt"] .peer-stat').waitFor();
+  await shot(page, "08b-peers");
 
   // 回到列表：顯示已交卷
   console.log("…回到列表：顯示已交卷");
@@ -152,12 +221,13 @@ try {
   phoneContext.setDefaultTimeout(10_000);
   const phone = await phoneContext.newPage();
   await phone.goto(`${BASE}/#/ex/cart-discount`);
+  await login(phone, "amy@example.com");
   await phone.getByRole("button", { name: "開始作答" }).click();
   await phone.locator('[data-step="clarify"]').waitFor();
   await shot(phone, "09-phone");
 
   assert.deepEqual(errors, [], "瀏覽器裡不應該有錯誤");
-  console.log("✓ 端到端測試通過：第 1 題從頭做到交卷");
+  console.log("✓ 端到端測試通過：登入、第 1 題從頭做到交卷、看到別人的答案");
 } finally {
   await browser?.close();
   stopServer();
