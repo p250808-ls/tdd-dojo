@@ -41,6 +41,8 @@ export interface AppOptions {
   backupToken?: string;
   /** 開放訪客試用（Firebase 匿名登入，不用白名單）；訪客看不到同學的答案 */
   allowGuests?: boolean;
+  /** Firebase 現在有沒有開匿名登入（預設當作有開）；關掉時訪客按鈕不顯示、訪客不能使用 */
+  guestsAvailable?: () => Promise<boolean>;
 }
 
 interface Me {
@@ -85,7 +87,12 @@ export function createApp(options: AppOptions): Hono<Env> {
   });
 
   app.get("/api/health", (c) => c.json({ ok: true }));
-  app.get("/api/config", (c) => c.json(options.clientConfig));
+  const guestsOpen = async () => options.allowGuests === true && (await (options.guestsAvailable?.() ?? true));
+  app.get("/api/config", async (c) => {
+    // 有設定開放訪客時，才告訴前端現在要不要顯示訪客按鈕
+    if (options.allowGuests === undefined) return c.json(options.clientConfig);
+    return c.json({ ...(options.clientConfig as object), guest: await guestsOpen() });
+  });
   // 使用說明不用登入：登入前的疑問（怎麼登入、為什麼進不去）也要能回答
   app.get("/api/guide", (c) => c.json({ markdown: options.guide }));
   // 作品介紹不用登入：給還沒有帳號的人（例如面試官）看
@@ -113,7 +120,7 @@ export function createApp(options: AppOptions): Hono<Env> {
     }
     const isGuest = user.guest === true;
     const isAdmin = !isGuest && admins.has(user.email);
-    if (isGuest && !options.allowGuests) return c.json({ error: "目前不開放訪客試用" }, 403);
+    if (isGuest && !(await guestsOpen())) return c.json({ error: "目前不開放訪客試用" }, 403);
     if (!isGuest && !isAdmin && !(await store.isAllowed(user.email))) {
       return c.json({ error: "尚未開通，請聯絡管理員" }, 403);
     }

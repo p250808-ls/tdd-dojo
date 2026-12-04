@@ -124,7 +124,16 @@ async function setupFirebase(
 
   const signInAsGuest = guest
     ? async () => {
-        await auth.signInAnonymously(firebaseAuth);
+        try {
+          await auth.signInAnonymously(firebaseAuth);
+        } catch (error) {
+          const code = (error as { code?: string }).code;
+          // Firebase 主控台剛關掉匿名登入（網站最多 5 分鐘後才會隱藏按鈕）
+          if (code === "auth/admin-restricted-operation" || code === "auth/operation-not-allowed") {
+            throw new Error("目前不開放訪客試用");
+          }
+          throw error;
+        }
       }
     : undefined;
 

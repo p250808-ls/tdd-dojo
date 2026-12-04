@@ -45,7 +45,7 @@ const ADMIN = "good:boss@example.com:Boss";
 
 const GUEST = "guest:g1";
 
-function makeApp(extra: { allowGuests?: boolean } = {}) {
+function makeApp(extra: { allowGuests?: boolean; guestsAvailable?: () => Promise<boolean> } = {}) {
   return createApp({
     exercises,
     store: createStore(testDb.db()),
@@ -183,6 +183,23 @@ describe("訪客試用（匿名登入）", () => {
     const view = (await (await get("/api/exercises/demo/peers")).json()) as { people: { name: string }[]; stats: unknown };
     expect(view.people.map((p) => p.name)).toEqual(["Bob"]);
     expect(view.stats).toEqual({ c: { count: 1, average: 1 } });
+  });
+
+  it("登入頁要不要顯示訪客按鈕：開放而且 Firebase 有開匿名登入才顯示", async () => {
+    const config = async () => ((await (await get("/api/config", null)).json()) as { guest?: boolean }).guest;
+    app = makeApp({ allowGuests: true, guestsAvailable: async () => true });
+    expect(await config()).toBe(true);
+    app = makeApp({ allowGuests: true, guestsAvailable: async () => false });
+    expect(await config()).toBe(false);
+    app = makeApp({ allowGuests: false, guestsAvailable: async () => true });
+    expect(await config()).toBe(false);
+  });
+
+  it("Firebase 關掉匿名登入 → 已經登入的訪客也不能再用", async () => {
+    app = makeApp({ allowGuests: true, guestsAvailable: async () => false });
+    const res = await get("/api/me", GUEST);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "目前不開放訪客試用" });
   });
 
   it("管理員的進度表不列訪客，只顯示有幾位訪客試用過", async () => {

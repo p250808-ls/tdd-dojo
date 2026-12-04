@@ -1,6 +1,7 @@
 // 正式啟動點：Firebase 登入＋Postgres；變數放在 Railway Variables，缺少就不啟動
 import { readFile } from "node:fs/promises";
 import { loadExercises } from "../engine/index.js";
+import { anonymousProbe, cachedSwitch } from "./anonymous.js";
 import { createApp } from "./app.js";
 import { firebaseVerifier } from "./auth.js";
 import { createDb } from "./db.js";
@@ -27,6 +28,8 @@ if (!backupToken) console.warn("提醒：沒有設定 BACKUP_TOKEN，每週自�
 
 // 訪客試用（Firebase 匿名登入）：ALLOW_GUESTS=true 才開放
 const allowGuests = switchOn(process.env.ALLOW_GUESTS);
+// 在 Firebase 主控台關掉匿名登入時，5 分鐘內自動隱藏訪客按鈕
+const guestsAvailable = cachedSwitch(anonymousProbe(env.FIREBASE_API_KEY), 5 * 60_000);
 
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
@@ -39,6 +42,7 @@ const app = createApp({
   about,
   backupToken,
   allowGuests,
+  guestsAvailable,
   store: createStore(createDb(env.DATABASE_URL)),
   verifyToken: firebaseVerifier(env.FIREBASE_PROJECT_ID),
   adminEmails,
@@ -48,7 +52,6 @@ const app = createApp({
       authDomain: env.FIREBASE_AUTH_DOMAIN,
       projectId: env.FIREBASE_PROJECT_ID,
     },
-    guest: allowGuests,
   },
 });
 

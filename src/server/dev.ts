@@ -42,7 +42,7 @@ const app = createApp({
   verifyToken: devVerifier,
   adminEmails,
   allowGuests,
-  clientConfig: { dev: true, guest: allowGuests },
+  clientConfig: { dev: true },
 });
 
 serveWithWeb(app, `開發模式，${exercises.length} 題，管理員：${adminEmails.join(", ")}`);
