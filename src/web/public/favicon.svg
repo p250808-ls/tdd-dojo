@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- TDD 道場：紅燈（紅點）→ 測試通過（勾勾），底色是網站主色 -->
+  <rect width="64" height="64" rx="14" fill="#2f6f5e"/>
+  <circle cx="19" cy="32" r="10.5" fill="#f06a4f"/>
+  <path d="M33 33l7.5 7.5L54 25" fill="none" stroke="#fff" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

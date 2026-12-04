@@ -98,6 +98,13 @@ try {
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 
+  // 分頁圖示
+  for (const [path, type] of [["/favicon.svg", "image/svg+xml"], ["/apple-touch-icon.png", "image/png"]]) {
+    const res = await fetch(`${BASE}${path}`);
+    assert.equal(res.status, 200, path);
+    assert.match(res.headers.get("content-type") ?? "", new RegExp(type.replace("+", "\\+")), path);
+  }
+
   // 登入前就看得到說明
   console.log("…登入前看說明");
   await page.goto(BASE);
