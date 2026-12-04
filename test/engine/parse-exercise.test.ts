@@ -202,6 +202,10 @@ describe("單元（unit）", () => {
     expect(parseExercise({ ...validExercise(), unit: "ux" }).unit).toBe("ux");
   });
 
+  it("可以標成「先看全貌」（start）", () => {
+    expect(parseExercise({ ...validExercise(), unit: "start" }).unit).toBe("start");
+  });
+
   it("不認得的單元 → 格式錯誤", () => {
     expect(() => parseExercise({ ...validExercise(), unit: "design" })).toThrow(ExerciseError);
   });

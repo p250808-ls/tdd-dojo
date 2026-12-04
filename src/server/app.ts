@@ -136,7 +136,8 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.get("/api/intro", (c) => {
     const unit = c.req.query("unit") ?? "tdd";
     if (unit === "tdd") return c.json({ markdown: options.intro });
-    if (unit === "ux") return c.json({ markdown: options.uxIntro });
+    // 先看全貌和從畫面到測試共用整套流程的說明
+    if (unit === "ux" || unit === "start") return c.json({ markdown: options.uxIntro });
     return c.json({ error: "沒有這個單元" }, 400);
   });
 
@@ -157,7 +158,7 @@ export function createApp(options: AppOptions): Hono<Env> {
         skills: e.skills,
         summary: e.summary,
         stepIds: e.steps.map((s) => s.id),
-        ...(e.unit === "ux" ? { unit: e.unit } : {}),
+        ...(e.unit && e.unit !== "tdd" ? { unit: e.unit } : {}),
       })),
     ),
   );

@@ -20,9 +20,9 @@
 | [docs/04_管理與維護.md](docs/04_管理與維護.md) | **給管理員**：開通帳號、費用、請 AI 改題目、常見狀況 |
 | [content/guide.md](content/guide.md) | 給使用者的使用說明與常見問題（網站的「說明」頁 `#/help`，登入前也看得到）|
 | [content/about.md](content/about.md) | 關於這個作品（網站的「關於」頁 `#/about`，登入前也看得到，給面試官看）|
-| [content/ux-intro.md](content/ux-intro.md) | 「從畫面到測試」單元的開場說明（UX、UI、程式三層，畫面狀態變測試）|
+| [content/ux-intro.md](content/ux-intro.md) | 「先看全貌」「從畫面到測試」單元的開場說明（UX、UI、程式三層，畫面狀態變測試）|
 | [content/tdd-intro.md](content/tdd-intro.md) | 什麼是 TDD（顯示在每題的開始頁）|
-| [content/exercises/](content/exercises/) | 題目（目前 15 題：TDD 基礎 9 題、從畫面到測試 6 題）|
+| [content/exercises/](content/exercises/) | 題目（目前 15 題：先看全貌 1 題、TDD 基礎 9 題、從畫面到測試 5 題）|
 
 ## 狀態
 
@@ -30,7 +30,7 @@
 - 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁
 - 階段 3（登入＋資料庫）完成：Google 登入（Firebase Auth）、白名單、作答存 Postgres、交卷後看別人的答案
 - 階段 4（部署＋管理頁）完成：Railway（App Sleeping）、管理頁（`#/admin`）可以開通／移除白名單、看大家的進度
-- 階段 5（擴充）進行中：網站改名「Vibe Coding 道場」；目前 15 題，分「TDD 基礎」「從畫面到測試」兩個單元，
+- 階段 5（擴充）進行中：網站改名「Vibe Coding 道場」；目前 15 題，分「先看全貌」「TDD 基礎」「從畫面到測試」三個單元，
   每一步上方有開發流程圖（7 個階段，`src/engine/stages.ts`）；說明頁（`#/help`）、
   作品介紹（`#/about`）、資料備份（管理頁下載＋每週自動備份）、訪客試用（`ALLOW_GUESTS`＋Firebase 匿名登入）
 

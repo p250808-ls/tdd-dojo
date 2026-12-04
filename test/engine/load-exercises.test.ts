@@ -119,10 +119,11 @@ describe("正式題目 content/exercises", () => {
     ]);
   });
 
-  it("請假系統的 6 題屬於「從畫面到測試」單元，其他屬於 TDD 基礎", async () => {
+  it("「完整走一遍」自成「先看全貌」單元；請假系統其他 5 題屬於「從畫面到測試」；其他屬於 TDD 基礎", async () => {
     const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
     const ux = exercises.filter((e) => e.unit === "ux").map((e) => e.id);
-    expect(ux).toEqual(["leave-walkthrough", "leave-flow", "leave-build-order", "leave-states", "leave-what-to-test", "leave-review-screen"]);
+    expect(exercises.filter((e) => e.unit === "start").map((e) => e.id)).toEqual(["leave-walkthrough"]);
+    expect(ux).toEqual(["leave-flow", "leave-build-order", "leave-states", "leave-what-to-test", "leave-review-screen"]);
     expect(exercises.filter((e) => e.unit === undefined)).toHaveLength(9);
   });
 

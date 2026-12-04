@@ -143,9 +143,12 @@ try {
   await page.getByText("密碼強度檢查").waitFor();
   const total = (await (await fetch(`${BASE}/api/exercises`, { headers: { authorization: "Bearer dev:amy@example.com" } })).json()).length;
   assert.equal(await page.locator(".card").count(), total, "題目列表列出所有題目");
+  await page.getByRole("heading", { name: "先看全貌" }).waitFor();
   await page.getByRole("heading", { name: "TDD 基礎" }).waitFor();
   await page.getByRole("heading", { name: "從畫面到測試" }).waitFor();
-  assert.equal(await page.locator('.unit[data-unit="ux"] .card').count(), 6, "「從畫面到測試」有 6 題");
+  assert.equal(await page.locator(".unit").first().getAttribute("data-unit"), "start", "「先看全貌」排在最前面");
+  assert.equal(await page.locator('.unit[data-unit="start"] .card').count(), 1, "「先看全貌」有 1 題");
+  assert.equal(await page.locator('.unit[data-unit="ux"] .card').count(), 5, "「從畫面到測試」有 5 題");
   await shot(page, "01-list");
 
   // 「從畫面到測試」單元的開始頁：顯示這個單元自己的說明

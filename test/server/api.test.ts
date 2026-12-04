@@ -144,6 +144,12 @@ describe("GET /api/intro 什麼是 TDD", () => {
     expect(await (await get("/api/intro?unit=tdd")).json()).toEqual({ markdown: "# 什麼是 TDD" });
     expect((await get("/api/intro?unit=nope")).status).toBe(400);
   });
+
+  it("「先看全貌」用整套流程的說明（和從畫面到測試同一份）；題目列表標上 unit: start", async () => {
+    expect(await (await get("/api/intro?unit=start")).json()).toEqual({ markdown: "# 從畫面到測試" });
+    const list = (await (await get("/api/exercises")).json()) as Record<string, unknown>[];
+    expect(list.find((e) => e.id === "leave-walkthrough")).toMatchObject({ unit: "start" });
+  });
 });
 
 describe("登入與白名單", () => {

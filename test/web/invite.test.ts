@@ -15,5 +15,6 @@ describe("inviteMessage 邀請訊息", () => {
     expect(text).toContain("Vibe Coding 道場");
     expect(text).not.toContain("TDD 道場");
     expect(text).toContain("從畫面到測試");
+    expect(text).toContain("先看全貌");
   });
 });

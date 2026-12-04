@@ -318,12 +318,13 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
 }
 
 const UNIT_INTRO_TITLES = {
+  start: "整套開發流程：UX、UI、程式是什麼關係？TDD 用在哪裡？",
   tdd: "什麼是 TDD？這個網站要練什麼？",
   ux: "UX、UI、程式是什麼關係？畫面和 TDD 怎麼接起來？",
 };
 
 /** 單元共用的說明：TDD 基礎是 content/tdd-intro.md，從畫面到測試是 content/ux-intro.md */
-function UnitIntro({ unit, open }: { unit: "tdd" | "ux"; open: boolean }) {
+function UnitIntro({ unit, open }: { unit: "start" | "tdd" | "ux"; open: boolean }) {
   const state = useAsync(() => api.intro(unit), [unit]);
   if (state.status !== "done") return null;
   return (
