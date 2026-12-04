@@ -110,6 +110,18 @@ describe("正式題目 content/exercises", () => {
       "legacy-shipping",
       "rain-reminder",
       "points-rule-change",
+      "leave-flow",
+      "leave-build-order",
+      "leave-states",
+      "leave-what-to-test",
+      "leave-review-screen",
     ]);
+  });
+
+  it("請假系統的 5 題屬於「從畫面到測試」單元，其他屬於 TDD 基礎", async () => {
+    const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
+    const ux = exercises.filter((e) => e.unit === "ux").map((e) => e.id);
+    expect(ux).toEqual(["leave-flow", "leave-build-order", "leave-states", "leave-what-to-test", "leave-review-screen"]);
+    expect(exercises.filter((e) => e.unit === undefined)).toHaveLength(9);
   });
 });

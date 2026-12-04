@@ -5,7 +5,7 @@ import { anonymousProbe, cachedSwitch } from "./anonymous.js";
 import { createApp } from "./app.js";
 import { firebaseVerifier } from "./auth.js";
 import { createDb } from "./db.js";
-import { aboutPath, emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
+import { aboutPath, emailList, exercisesDir, guidePath, introPath, uxIntroPath, serveWithWeb, switchOn } from "./serve.js";
 import { createStore } from "./store.js";
 
 const required = ["DATABASE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID"] as const;
@@ -33,11 +33,13 @@ const guestsAvailable = cachedSwitch(anonymousProbe(env.FIREBASE_API_KEY), 5 * 6
 
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
+const uxIntro = await readFile(uxIntroPath, "utf8");
 const guide = await readFile(guidePath, "utf8");
 const about = await readFile(aboutPath, "utf8");
 const app = createApp({
   exercises,
   intro,
+  uxIntro,
   guide,
   about,
   backupToken,

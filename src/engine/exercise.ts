@@ -60,8 +60,13 @@ const cliStep = z.strictObject({
 
 const step = z.discriminatedUnion("type", [textStep, orderStep, choiceStep, reviewStep, cliStep]);
 
+/** 單元：tdd（TDD 基礎，沒寫就是這個）、ux（從畫面到測試） */
+export const UNITS = ["tdd", "ux"] as const;
+export type Unit = (typeof UNITS)[number];
+
 const exerciseSchema = z.strictObject({
   id,
+  unit: z.enum(UNITS).optional(),
   version: z.int().min(1),
   title: text,
   level: z.int().min(1).max(3),

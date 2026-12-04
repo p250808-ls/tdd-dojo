@@ -7,6 +7,7 @@ import type { Hono } from "hono";
 const root = join(import.meta.dirname, "../..");
 export const exercisesDir = join(root, "content/exercises");
 export const introPath = join(root, "content/tdd-intro.md");
+export const uxIntroPath = join(root, "content/ux-intro.md");
 export const guidePath = join(root, "content/guide.md");
 export const aboutPath = join(root, "content/about.md");
 

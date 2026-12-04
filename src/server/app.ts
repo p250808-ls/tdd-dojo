@@ -33,6 +33,8 @@ export interface AppOptions {
   seed?: () => number;
   /** 共用的「什麼是 TDD」說明（Markdown，content/tdd-intro.md） */
   intro: string;
+  /** 「從畫面到測試」單元的開場說明（Markdown，content/ux-intro.md） */
+  uxIntro: string;
   /** 給使用者的使用說明（Markdown，content/guide.md） */
   guide: string;
   /** 作品介紹（Markdown，content/about.md） */
@@ -131,7 +133,12 @@ export function createApp(options: AppOptions): Hono<Env> {
 
   app.use("/api/*", bodyLimit({ maxSize: MAX_BODY_BYTES, onError: (c) => c.json({ error: "答案太長了" }, 413) }));
 
-  app.get("/api/intro", (c) => c.json({ markdown: options.intro }));
+  app.get("/api/intro", (c) => {
+    const unit = c.req.query("unit") ?? "tdd";
+    if (unit === "tdd") return c.json({ markdown: options.intro });
+    if (unit === "ux") return c.json({ markdown: options.uxIntro });
+    return c.json({ error: "沒有這個單元" }, 400);
+  });
 
   app.get("/api/me", (c) => {
     const { email, name, isAdmin, isGuest } = c.get("me");
@@ -150,6 +157,7 @@ export function createApp(options: AppOptions): Hono<Env> {
         skills: e.skills,
         summary: e.summary,
         stepIds: e.steps.map((s) => s.id),
+        ...(e.unit === "ux" ? { unit: e.unit } : {}),
       })),
     ),
   );

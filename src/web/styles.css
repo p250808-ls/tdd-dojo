@@ -301,3 +301,10 @@ button.danger { background: var(--red); border-color: var(--red); color: #fff; }
   margin-top: 2rem;
   font-weight: 600;
 }
+
+/* 題目列表的單元分區 */
+.unit { margin-top: 2rem; }
+.unit-head { margin-bottom: 0.9rem; padding-left: 0.8rem; border-left: 4px solid var(--accent); }
+.unit-head h2 { margin: 0; font-size: 1.25rem; }
+.unit-head p { margin: 0.2rem 0 0; }
+.unit[data-unit="ux"] .unit-head { border-left-color: var(--amber); }

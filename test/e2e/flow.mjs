@@ -143,7 +143,18 @@ try {
   await page.getByText("密碼強度檢查").waitFor();
   const total = (await (await fetch(`${BASE}/api/exercises`, { headers: { authorization: "Bearer dev:amy@example.com" } })).json()).length;
   assert.equal(await page.locator(".card").count(), total, "題目列表列出所有題目");
+  await page.getByRole("heading", { name: "TDD 基礎" }).waitFor();
+  await page.getByRole("heading", { name: "從畫面到測試" }).waitFor();
+  assert.equal(await page.locator('.unit[data-unit="ux"] .card').count(), 5, "「從畫面到測試」有 5 題");
   await shot(page, "01-list");
+
+  // 「從畫面到測試」單元的開始頁：顯示這個單元自己的說明
+  await page.locator('[data-exercise="leave-states"]').click();
+  await page.getByText("UX、UI、程式是什麼關係？畫面和 TDD 怎麼接起來？").waitFor();
+  await page.getByRole("heading", { name: "畫面的狀態，就是測試案例" }).waitFor();
+  await shot(page, "01b-ux-intro");
+  await page.getByRole("link", { name: "← 題目列表" }).click();
+  await page.getByText("密碼強度檢查").waitFor();
 
   // 開始第 1 題
   await page.locator('[data-exercise="password-strength"]').click();

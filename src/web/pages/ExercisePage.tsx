@@ -84,7 +84,7 @@ function Intro({
           ))}
         </ul>
       </section>
-      <TddIntro open={beginner} />
+      <UnitIntro unit={exercise.unit ?? "tdd"} open={beginner} />
       <div className="requirement">
         <h2>需求</h2>
         <Markdown>{exercise.requirement}</Markdown>
@@ -308,13 +308,21 @@ function SaveIndicator({ status }: { status: SaveStatus }) {
   return <div className={`save-status${status === "error" ? " error-text" : ""}`}>{text}</div>;
 }
 
-/** 共用的「什麼是 TDD」說明（content/tdd-intro.md） */
-function TddIntro({ open }: { open: boolean }) {
-  const state = useAsync(api.intro, []);
+const UNIT_INTRO_TITLES = {
+  tdd: "什麼是 TDD？這個網站要練什麼？",
+  ux: "UX、UI、程式是什麼關係？畫面和 TDD 怎麼接起來？",
+};
+
+/** 單元共用的說明：TDD 基礎是 content/tdd-intro.md，從畫面到測試是 content/ux-intro.md */
+function UnitIntro({ unit, open }: { unit: "tdd" | "ux"; open: boolean }) {
+  const state = useAsync(() => api.intro(unit), [unit]);
   if (state.status !== "done") return null;
   return (
     <details className="tdd-intro" open={open}>
-      <summary>什麼是 TDD？這個網站要練什麼？{open ? "" : "（點開複習）"}</summary>
+      <summary>
+        {UNIT_INTRO_TITLES[unit]}
+        {open ? "" : "（點開複習）"}
+      </summary>
       <Markdown>{state.data.markdown}</Markdown>
     </details>
   );

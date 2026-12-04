@@ -5,6 +5,20 @@ import { hrefFor } from "../useRoute.js";
 
 const LEVELS = ["", "入門", "進階", "挑戰"];
 
+/** 題目列表的分區（順序就是建議的學習順序） */
+const UNITS = [
+  {
+    id: "tdd",
+    title: "TDD 基礎",
+    description: "把需求拆成測試案例、照「紅 → 綠 → 重構」一步一步指揮 AI，再驗收它的成果。",
+  },
+  {
+    id: "ux",
+    title: "從畫面到測試",
+    description: "寫程式之前先想清楚使用者的流程和畫面的各種狀態，再把它們變成測試案例。UX 先定、樣式最後調。",
+  },
+] as const;
+
 export function ExerciseList({ progress, name, guest }: { progress: Progress; name: string; guest: boolean }) {
   const state = useAsync(api.exercises, []);
   if (state.status === "loading") return <p className="muted">載入中…</p>;
@@ -25,11 +39,23 @@ export function ExerciseList({ progress, name, guest }: { progress: Progress; na
         )}
         <Guide open={!progress.attempts.some((a) => a.status === "submitted")} />
       </section>
-      <ul className="cards">
-        {state.data.map((e) => (
-          <ExerciseCard key={e.id} exercise={e} progress={progress} />
-        ))}
-      </ul>
+      {UNITS.map((unit) => {
+        const list = state.data.filter((e) => (e.unit ?? "tdd") === unit.id);
+        if (list.length === 0) return null;
+        return (
+          <section key={unit.id} className="unit" data-unit={unit.id}>
+            <div className="unit-head">
+              <h2>{unit.title}</h2>
+              <p className="muted">{unit.description}</p>
+            </div>
+            <ul className="cards">
+              {list.map((e) => (
+                <ExerciseCard key={e.id} exercise={e} progress={progress} />
+              ))}
+            </ul>
+          </section>
+        );
+      })}
     </div>
   );
 }

@@ -14,8 +14,9 @@
 | [docs/04_管理與維護.md](docs/04_管理與維護.md) | **給管理員**：開通帳號、費用、請 AI 改題目、常見狀況 |
 | [content/guide.md](content/guide.md) | 給使用者的使用說明與常見問題（網站的「說明」頁 `#/help`，登入前也看得到）|
 | [content/about.md](content/about.md) | 關於這個作品（網站的「關於」頁 `#/about`，登入前也看得到，給面試官看）|
+| [content/ux-intro.md](content/ux-intro.md) | 「從畫面到測試」單元的開場說明（UX、UI、程式三層，畫面狀態變測試）|
 | [content/tdd-intro.md](content/tdd-intro.md) | 什麼是 TDD（顯示在每題的開始頁）|
-| [content/exercises/](content/exercises/) | 題目（目前 9 題）|
+| [content/exercises/](content/exercises/) | 題目（目前 14 題：TDD 基礎 9 題、從畫面到測試 5 題）|
 
 ## 狀態
 

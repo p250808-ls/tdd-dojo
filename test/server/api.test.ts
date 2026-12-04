@@ -25,7 +25,21 @@ const demo = parseExercise({
     ] },
   ],
 });
-const exercises = [...(await loadExercises(join(import.meta.dirname, "../../content/exercises"))), demo];
+const uxDemo = parseExercise({
+  id: "ux-demo",
+  unit: "ux",
+  version: 1,
+  title: "畫面示範",
+  level: 1,
+  minutes: 5,
+  skills: ["畫面狀態"],
+  summary: "摘要",
+  requirement: "需求",
+  goal: "目的",
+  outcomes: ["目標"],
+  steps: [{ id: "t", type: "text", title: "文字", prompt: "說明", reference: "參考答案", checklist: ["一"] }],
+});
+const exercises = [...(await loadExercises(join(import.meta.dirname, "../../content/exercises"))), uxDemo, demo];
 const password = exercises.find((e) => e.id === "password-strength")!;
 
 const testDb = useTestDb();
@@ -54,6 +68,7 @@ function makeApp(extra: { allowGuests?: boolean; guestsAvailable?: () => Promise
     clientConfig: { firebase: { apiKey: "k", authDomain: "d", projectId: "p" } },
     seed: () => 7,
     intro: "# 什麼是 TDD",
+    uxIntro: "# 從畫面到測試",
     guide: "# 使用說明",
     about: "# 關於這個作品",
     backupToken: "secret-backup-token-0123456789",
@@ -122,6 +137,12 @@ describe("GET /api/intro 什麼是 TDD", () => {
   it("登入後拿得到共用的說明（Markdown）", async () => {
     expect(await (await get("/api/intro")).json()).toEqual({ markdown: "# 什麼是 TDD" });
     expect((await get("/api/intro", null)).status).toBe(401);
+  });
+
+  it("「從畫面到測試」單元有自己的開場說明；不認得的單元 → 400", async () => {
+    expect(await (await get("/api/intro?unit=ux")).json()).toEqual({ markdown: "# 從畫面到測試" });
+    expect(await (await get("/api/intro?unit=tdd")).json()).toEqual({ markdown: "# 什麼是 TDD" });
+    expect((await get("/api/intro?unit=nope")).status).toBe(400);
   });
 });
 
@@ -231,6 +252,11 @@ describe("GET /api/exercises 題目列表", () => {
       stepIds: password.steps.map((s) => s.id),
     });
     expect(list[4]).toMatchObject({ id: "todo-api-cli", cli: true });
+  });
+
+  it("「從畫面到測試」單元的題目標上 unit: ux", async () => {
+    const list = (await (await get("/api/exercises")).json()) as Record<string, unknown>[];
+    expect(list.find((e) => e.id === "ux-demo")).toMatchObject({ unit: "ux" });
   });
 });
 
@@ -492,6 +518,7 @@ describe("備份", () => {
       adminEmails: [],
       clientConfig: {},
       intro: "",
+      uxIntro: "",
       guide: "",
       about: "",
     });

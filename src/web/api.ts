@@ -13,6 +13,8 @@ export interface ExerciseSummary {
   skills: string[];
   summary: string;
   stepIds: string[];
+  /** 「從畫面到測試」單元；沒有就是 TDD 基礎 */
+  unit?: "ux";
 }
 
 export interface Me {
@@ -83,7 +85,7 @@ const enc = encodeURIComponent;
 
 export const api = {
   me: () => request<Me>("/api/me"),
-  intro: () => request<{ markdown: string }>("/api/intro"),
+  intro: (unit: "tdd" | "ux" = "tdd") => request<{ markdown: string }>(`/api/intro?unit=${unit}`),
   guide: () => request<{ markdown: string }>("/api/guide"),
   about: () => request<{ markdown: string }>("/api/about"),
   exercises: () => request<ExerciseSummary[]>("/api/exercises"),

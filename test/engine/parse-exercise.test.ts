@@ -192,3 +192,17 @@ describe("parseExercise 內容之間的關係", () => {
     );
   });
 });
+
+describe("單元（unit）", () => {
+  it("沒寫單元 → 屬於 TDD 基礎（欄位不出現）", () => {
+    expect(parseExercise(validExercise()).unit).toBeUndefined();
+  });
+
+  it("可以標成「從畫面到測試」（ux）", () => {
+    expect(parseExercise({ ...validExercise(), unit: "ux" }).unit).toBe("ux");
+  });
+
+  it("不認得的單元 → 格式錯誤", () => {
+    expect(() => parseExercise({ ...validExercise(), unit: "design" })).toThrow(ExerciseError);
+  });
+});
