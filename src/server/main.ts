@@ -4,7 +4,7 @@ import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { firebaseVerifier } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
+import { aboutPath, emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
 import { createStore } from "./store.js";
 
 const required = ["DATABASE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID"] as const;
@@ -31,10 +31,12 @@ const allowGuests = switchOn(process.env.ALLOW_GUESTS);
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
 const guide = await readFile(guidePath, "utf8");
+const about = await readFile(aboutPath, "utf8");
 const app = createApp({
   exercises,
   intro,
   guide,
+  about,
   backupToken,
   allowGuests,
   store: createStore(createDb(env.DATABASE_URL)),

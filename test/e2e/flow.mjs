@@ -105,6 +105,15 @@ try {
   await page.getByRole("heading", { name: "常見問題", exact: true }).waitFor();
   await page.getByRole("link", { name: "← 回登入頁" }).click();
 
+  // 登入前就看得到作品介紹（給面試官）
+  console.log("…登入前看作品介紹");
+  await page.getByRole("link", { name: "關於", exact: true }).click();
+  await page.getByRole("heading", { name: "關於這個作品：TDD 道場" }).waitFor();
+  await page.getByRole("heading", { name: "怎麼做出來的" }).waitFor();
+  await shot(page, "00-about");
+  await page.getByRole("link", { name: "← 回登入頁" }).click();
+  await page.getByRole("link", { name: "關於這個作品" }).waitFor();
+
   // 沒開通的帳號進不來
   console.log("…沒開通的帳號進不來");
   await login(page, "eve@example.com");

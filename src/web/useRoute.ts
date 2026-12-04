@@ -5,9 +5,10 @@ export type Route =
   | { page: "exercise"; id: string }
   | { page: "review"; id: string }
   | { page: "admin" }
-  | { page: "help" };
+  | { page: "help" }
+  | { page: "about" };
 
-/** 用網址的 # 切換頁面：#/、#/ex/<id>、#/ex/<id>/review、#/admin、#/help */
+/** 用網址的 # 切換頁面：#/、#/ex/<id>、#/ex/<id>/review、#/admin、#/help、#/about */
 export function parseRoute(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   if (parts[0] === "ex" && parts[1]) {
@@ -15,6 +16,7 @@ export function parseRoute(hash: string): Route {
   }
   if (parts[0] === "admin" && parts.length === 1) return { page: "admin" };
   if (parts[0] === "help" && parts.length === 1) return { page: "help" };
+  if (parts[0] === "about" && parts.length === 1) return { page: "about" };
   return { page: "list" };
 }
 
@@ -30,6 +32,8 @@ export function hrefFor(route: Route): string {
       return "#/admin";
     case "help":
       return "#/help";
+    case "about":
+      return "#/about";
   }
 }
 

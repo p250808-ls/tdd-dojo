@@ -55,6 +55,7 @@ function makeApp(extra: { allowGuests?: boolean } = {}) {
     seed: () => 7,
     intro: "# 什麼是 TDD",
     guide: "# 使用說明",
+    about: "# 關於這個作品",
     backupToken: "secret-backup-token-0123456789",
     ...extra,
   });
@@ -106,6 +107,14 @@ describe("不用登入的網址", () => {
 describe("GET /api/guide 使用說明", () => {
   it("不用登入也拿得到使用說明（登入前的疑問也要能回答）", async () => {
     expect(await (await get("/api/guide", null)).json()).toEqual({ markdown: "# 使用說明" });
+  });
+});
+
+describe("GET /api/about 關於這個作品", () => {
+  it("不用登入也看得到作品介紹（給還沒有帳號的人，例如面試官）", async () => {
+    const res = await get("/api/about", null);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ markdown: "# 關於這個作品" });
   });
 });
 
@@ -467,6 +476,7 @@ describe("備份", () => {
       clientConfig: {},
       intro: "",
       guide: "",
+      about: "",
     });
     const res = await noToken.request("/api/backup", { headers: { "x-backup-token": "" } });
     expect(res.status).toBe(404);

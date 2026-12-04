@@ -35,6 +35,8 @@ export interface AppOptions {
   intro: string;
   /** 給使用者的使用說明（Markdown，content/guide.md） */
   guide: string;
+  /** 作品介紹（Markdown，content/about.md） */
+  about: string;
   /** 自動備份用的密碼（Railway 的 BACKUP_TOKEN）；沒設定就不開放 /api/backup */
   backupToken?: string;
   /** 開放訪客試用（Firebase 匿名登入，不用白名單）；訪客看不到同學的答案 */
@@ -86,6 +88,8 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.get("/api/config", (c) => c.json(options.clientConfig));
   // 使用說明不用登入：登入前的疑問（怎麼登入、為什麼進不去）也要能回答
   app.get("/api/guide", (c) => c.json({ markdown: options.guide }));
+  // 作品介紹不用登入：給還沒有帳號的人（例如面試官）看
+  app.get("/api/about", (c) => c.json({ markdown: options.about }));
 
   // 自動備份（GitHub Actions 每週呼叫）：用備份密碼，不用登入
   app.get("/api/backup", async (c) => {

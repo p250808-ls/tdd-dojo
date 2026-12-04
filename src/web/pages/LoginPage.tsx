@@ -70,7 +70,7 @@ export function LoginPage({
         </div>
       )}
       <p className="small">
-        登入有問題？<a href="#/help">看使用說明與常見問題</a>
+        登入有問題？<a href="#/help">看使用說明與常見問題</a>　·　<a href="#/about">關於這個作品</a>
       </p>
     </div>
   );

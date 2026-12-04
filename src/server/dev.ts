@@ -5,7 +5,7 @@ import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { AuthError, type VerifyToken, guestEmail } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
+import { aboutPath, emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
 import { createStore } from "./store.js";
 
 if (process.env.NODE_ENV === "production") {
@@ -32,10 +32,12 @@ const allowGuests = process.env.ALLOW_GUESTS === undefined || switchOn(process.e
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
 const guide = await readFile(guidePath, "utf8");
+const about = await readFile(aboutPath, "utf8");
 const app = createApp({
   exercises,
   intro,
   guide,
+  about,
   store: createStore(createDb(databaseUrl)),
   verifyToken: devVerifier,
   adminEmails,

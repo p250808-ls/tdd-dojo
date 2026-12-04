@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ApiError, type Me, api, configureApi } from "./api.js";
 import { type Session, useAuth } from "./auth.js";
+import { AboutPage } from "./pages/AboutPage.js";
 import { AdminPage } from "./pages/AdminPage.js";
 import { ExerciseList } from "./pages/ExerciseList.js";
 import { ExercisePage } from "./pages/ExercisePage.js";
@@ -17,6 +18,9 @@ export function App() {
   const session = auth.status === "signed_in" ? auth.session : null;
   const route = useRoute();
   const help = route.page === "help";
+  const about = route.page === "about";
+  // 說明頁、關於頁：登入前後都看得到
+  const publicPage = help || about;
 
   return (
     <>
@@ -26,6 +30,7 @@ export function App() {
         </a>
         <span className="tagline">拆需求、寫測試、指揮 AI</span>
         <nav className="topnav">
+          <a href={hrefFor({ page: "about" })}>關於</a>
           <a href={hrefFor({ page: "help" })}>說明</a>
           {session && me?.isAdmin && <a href={hrefFor({ page: "admin" })}>管理</a>}
           {session && me?.isGuest && <span className="guest-badge">訪客試用中</span>}
@@ -36,8 +41,9 @@ export function App() {
         {auth.status === "loading" && <p className="muted">載入中…</p>}
         {auth.status === "error" && <p className="error">{auth.message}</p>}
         {help && auth.status !== "loading" && <HelpPage signedIn={session !== null} />}
-        {!help && auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} onGuest={auth.signInAsGuest} />}
-        {!help && session && <SignedIn session={session} onMe={setMe} />}
+        {about && auth.status !== "loading" && <AboutPage signedIn={session !== null} />}
+        {!publicPage && auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} onGuest={auth.signInAsGuest} />}
+        {!publicPage && session && <SignedIn session={session} onMe={setMe} />}
       </main>
     </>
   );
