@@ -117,6 +117,7 @@ try {
   await page.getByRole("link", { name: "關於", exact: true }).click();
   await page.getByRole("heading", { name: "關於這個作品：TDD 道場" }).waitFor();
   await page.getByRole("heading", { name: "怎麼做出來的" }).waitFor();
+  await page.getByRole("link", { name: "p250808@gmail.com" }).waitFor();
   await shot(page, "00-about");
   await page.getByRole("link", { name: "← 回登入頁" }).click();
   await page.getByRole("link", { name: "關於這個作品" }).waitFor();
