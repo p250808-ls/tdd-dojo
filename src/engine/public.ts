@@ -1,11 +1,21 @@
 import type { Exercise, Step } from "./exercise.js";
+import type { StageId } from "./stages.js";
 
-type PublicStep =
-  | { id: string; type: "text"; title: string; prompt: string; placeholder?: string }
-  | { id: string; type: "order"; title: string; prompt: string; items: { id: string; text: string }[] }
-  | { id: string; type: "choice"; title: string; prompt: string; multiple: boolean; options: PublicOption[] }
-  | { id: string; type: "review"; title: string; prompt: string; ai_output: string; options: PublicOption[] }
-  | { id: string; type: "cli"; title: string; prompt: string; starter_prompt: string; paste_label: string };
+type StepBase = {
+  id: string;
+  title: string;
+  prompt: string;
+  stage?: StageId;
+};
+
+type PublicStep = StepBase &
+  (
+    | { type: "text"; placeholder?: string }
+    | { type: "order"; items: { id: string; text: string }[] }
+    | { type: "choice"; multiple: boolean; options: PublicOption[] }
+    | { type: "review"; ai_output: string; options: PublicOption[] }
+    | { type: "cli"; starter_prompt: string; paste_label: string }
+  );
 
 interface PublicOption {
   id: string;
@@ -27,7 +37,8 @@ export function toPublicExercise(exercise: Exercise, seed: number): PublicExerci
 }
 
 function toPublicStep(step: Step, seed: number): PublicStep {
-  const base = { id: step.id, title: step.title, prompt: step.prompt };
+  const base: StepBase = { id: step.id, title: step.title, prompt: step.prompt };
+  if (step.stage) base.stage = step.stage;
   switch (step.type) {
     case "text":
       return step.placeholder === undefined

@@ -110,6 +110,7 @@ describe("正式題目 content/exercises", () => {
       "legacy-shipping",
       "rain-reminder",
       "points-rule-change",
+      "leave-walkthrough",
       "leave-flow",
       "leave-build-order",
       "leave-states",
@@ -118,10 +119,22 @@ describe("正式題目 content/exercises", () => {
     ]);
   });
 
-  it("請假系統的 5 題屬於「從畫面到測試」單元，其他屬於 TDD 基礎", async () => {
+  it("請假系統的 6 題屬於「從畫面到測試」單元，其他屬於 TDD 基礎", async () => {
     const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
     const ux = exercises.filter((e) => e.unit === "ux").map((e) => e.id);
-    expect(ux).toEqual(["leave-flow", "leave-build-order", "leave-states", "leave-what-to-test", "leave-review-screen"]);
+    expect(ux).toEqual(["leave-walkthrough", "leave-flow", "leave-build-order", "leave-states", "leave-what-to-test", "leave-review-screen"]);
     expect(exercises.filter((e) => e.unit === undefined)).toHaveLength(9);
+  });
+
+  it("完整走一遍的引導題：每個階段都走到，而且照流程圖的順序", async () => {
+    const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
+    const walk = exercises.find((e) => e.id === "leave-walkthrough")!;
+    const stages = walk.steps.map((s) => s.stage).filter((s) => s !== undefined);
+    expect([...new Set(stages)]).toEqual(["discovery", "flow", "wireframe", "acceptance", "logic", "ui", "polish"]);
+  });
+
+  it("TDD 基礎的題目都標在「資料結構＋API＋商業邏輯」", async () => {
+    const exercises = await loadExercises(join(import.meta.dirname, "../../content/exercises"));
+    expect(exercises.filter((e) => e.unit === undefined).every((e) => e.stage === "logic")).toBe(true);
   });
 });

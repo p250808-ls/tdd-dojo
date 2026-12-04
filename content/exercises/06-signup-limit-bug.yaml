@@ -1,5 +1,6 @@
 id: signup-limit-bug
 version: 1
+stage: logic
 title: 活動報名額滿的 bug
 level: 1
 minutes: 25

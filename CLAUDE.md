@@ -1,6 +1,7 @@
 # tdd-dojo（CLAUDE.md）
 
-TDD 思考練習網站。使用者不自己寫程式，用這個網站練習「拆需求 → 寫測試案例 → 指揮 AI 照紅 → 綠 → 重構開發 → 審查 AI 成果」。
+**Vibe Coding 道場**（網站顯示的名稱；repo、Railway、網址沿用 `tdd-dojo`）。使用者不自己寫程式，用這個網站練習 vibe coding 的整套思考：
+需求探索 → 使用者流程 → 線框圖 →（轉換點）驗收條件 → 資料＋API＋商業邏輯（用 TDD：紅 → 綠 → 重構）→ 前端畫面 → 視覺美化，並審查 AI 的成果。
 動工前先讀 `docs/00_總覽.md`。
 
 ## 語言（最優先）
@@ -17,6 +18,7 @@ TDD 思考練習網站。使用者不自己寫程式，用這個網站練習「�
 4. 登入用 Firebase Auth（Google；訪客用匿名登入）；後端用 `jose` 驗證 ID token。Firebase 只用 Auth，不用 Firestore。
    訪客看不到同學的答案，同學也看不到訪客的（保護隱私）。
 5. 題目放 `content/exercises/*.yaml`，格式見 `docs/01_題目格式.md`。題目的 `id` 發布後不改；內容有實質修改時 `version` +1。
+   題目和步驟可以標開發流程的階段（`stage`，7 個階段定義在 `src/engine/stages.ts`），作答時顯示在流程圖上。
 6. 判分在後端做；參考答案、`correct`、`why` 在該步驟交出前不可以傳到瀏覽器。
 7. 費用：Railway Hobby 每月 $5 額度和使用者的其他專案共用。服務開 App Sleeping，不新增常駐服務。
 8. 秘密（`DATABASE_URL`、Firebase 設定等）放 Railway Variables，不寫進程式、文件或對話；`.env.example` 只列變數名稱。

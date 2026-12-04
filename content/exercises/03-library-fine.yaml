@@ -1,5 +1,6 @@
 id: library-fine
 version: 2
+stage: logic
 title: 圖書逾期罰金
 level: 2
 minutes: 25

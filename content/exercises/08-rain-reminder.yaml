@@ -1,5 +1,6 @@
 id: rain-reminder
 version: 1
+stage: logic
 title: 下雨提醒推播
 level: 2
 minutes: 30

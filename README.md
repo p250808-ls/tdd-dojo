@@ -1,7 +1,13 @@
-# tdd-dojo：TDD 思考練習網站
+# tdd-dojo：Vibe Coding 道場
 
-練的是**思考**，不是寫程式：把需求拆成要驗證的行為、寫成測試案例、排出紅 → 綠 → 重構的順序、
-下指令給 AI，再檢查 AI 交回來的成果有沒有偷懶。真正寫程式的專案在 CLI（Claude Code）做。
+練的是 vibe coding 的整套**思考**，不是寫程式：
+
+> 需求探索 → 使用者流程 → 線框圖 →（轉換點）驗收條件 → 資料結構＋API＋商業邏輯（TDD）→ 前端畫面 → 視覺美化
+
+每一步要決定什麼、交給 AI 什麼、怎麼檢查 AI 的成果。作答時畫面上方的流程圖標出「你在這裡」。
+真正寫程式的專案在 CLI（Claude Code）做。
+
+網站顯示的名稱是「Vibe Coding 道場」；repo、Railway 專案、網址沿用 `tdd-dojo`，不改。
 
 ## 文件
 
@@ -16,7 +22,7 @@
 | [content/about.md](content/about.md) | 關於這個作品（網站的「關於」頁 `#/about`，登入前也看得到，給面試官看）|
 | [content/ux-intro.md](content/ux-intro.md) | 「從畫面到測試」單元的開場說明（UX、UI、程式三層，畫面狀態變測試）|
 | [content/tdd-intro.md](content/tdd-intro.md) | 什麼是 TDD（顯示在每題的開始頁）|
-| [content/exercises/](content/exercises/) | 題目（目前 14 題：TDD 基礎 9 題、從畫面到測試 5 題）|
+| [content/exercises/](content/exercises/) | 題目（目前 15 題：TDD 基礎 9 題、從畫面到測試 6 題）|
 
 ## 狀態
 
@@ -24,7 +30,8 @@
 - 階段 2（單機版網站）完成：題目列表、逐步作答、回顧頁
 - 階段 3（登入＋資料庫）完成：Google 登入（Firebase Auth）、白名單、作答存 Postgres、交卷後看別人的答案
 - 階段 4（部署＋管理頁）完成：Railway（App Sleeping）、管理頁（`#/admin`）可以開通／移除白名單、看大家的進度
-- 階段 5（擴充）進行中：目前 14 題，分「TDD 基礎」「從畫面到測試」兩個單元；說明頁（`#/help`）、
+- 階段 5（擴充）進行中：網站改名「Vibe Coding 道場」；目前 15 題，分「TDD 基礎」「從畫面到測試」兩個單元，
+  每一步上方有開發流程圖（7 個階段，`src/engine/stages.ts`）；說明頁（`#/help`）、
   作品介紹（`#/about`）、資料備份（管理頁下載＋每週自動備份）、訪客試用（`ALLOW_GUESTS`＋Firebase 匿名登入）
 
 網址：https://web-production-7cbd4f8a.up.railway.app

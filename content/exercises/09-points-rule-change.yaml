@@ -1,5 +1,6 @@
 id: points-rule-change
 version: 1
+stage: logic
 title: 點數規則改了
 level: 3
 minutes: 35

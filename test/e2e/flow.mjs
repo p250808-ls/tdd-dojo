@@ -115,7 +115,7 @@ try {
   // 登入前就看得到作品介紹（給面試官）
   console.log("…登入前看作品介紹");
   await page.getByRole("link", { name: "關於", exact: true }).click();
-  await page.getByRole("heading", { name: "關於這個作品：TDD 道場" }).waitFor();
+  await page.getByRole("heading", { name: "關於這個作品：Vibe Coding 道場" }).waitFor();
   await page.getByRole("heading", { name: "怎麼做出來的" }).waitFor();
   await page.getByRole("link", { name: "p250808@gmail.com" }).waitFor();
   await shot(page, "00-about");
@@ -145,7 +145,7 @@ try {
   assert.equal(await page.locator(".card").count(), total, "題目列表列出所有題目");
   await page.getByRole("heading", { name: "TDD 基礎" }).waitFor();
   await page.getByRole("heading", { name: "從畫面到測試" }).waitFor();
-  assert.equal(await page.locator('.unit[data-unit="ux"] .card').count(), 5, "「從畫面到測試」有 5 題");
+  assert.equal(await page.locator('.unit[data-unit="ux"] .card').count(), 6, "「從畫面到測試」有 6 題");
   await shot(page, "01-list");
 
   // 「從畫面到測試」單元的開始頁：顯示這個單元自己的說明
@@ -160,6 +160,7 @@ try {
   await page.locator('[data-exercise="password-strength"]').click();
   // 開始頁：訓練目的、完成目標、什麼是 TDD（第一次作答預設展開）
   await page.getByRole("heading", { name: "這題的訓練目的" }).waitFor();
+  await page.locator('.stage-covered[data-stage="logic"]').waitFor(); // TDD 基礎在「資料＋API＋商業邏輯」
   await page.getByText("做完這題，你能夠…").waitFor();
   await page.getByRole("heading", { name: "什麼是 TDD（測試驅動開發）" }).waitFor();
   await shot(page, "01b-intro");
@@ -295,6 +296,23 @@ try {
   assert.equal(await cat.getByRole("link", { name: "管理" }).count(), 0, "一般使用者看不到管理連結");
   await cat.goto(`${BASE}/#/admin`);
   await cat.getByText("只有管理員可以使用這一頁").waitFor();
+
+  // 開發流程圖：完整走一遍的引導題，每一步標出「你在這裡」
+  console.log("…開發流程圖");
+  await cat.goto(`${BASE}/#/ex/leave-walkthrough`);
+  await cat.getByRole("heading", { name: "這題在整個開發流程的位置" }).waitFor();
+  assert.equal(await cat.locator(".stage-map .stage-covered").count(), 7, "引導題走過全部 7 個階段");
+  await cat.getByRole("button", { name: "開始作答" }).click();
+  await cat.locator('[data-step="discovery"]').waitFor();
+  await cat.locator('.stage-current[data-stage="discovery"]').getByText("你在這裡").waitFor();
+  await cat.getByText("這一步在做：").waitFor();
+  await shot(cat, "13-stage-map");
+  await cat.getByRole("textbox").first().fill("員工、主管、人資");
+  await cat.getByRole("button", { name: "交出這一步" }).click();
+  await cat.getByRole("button", { name: "確定交出" }).click();
+  await cat.getByRole("button", { name: "下一步" }).click();
+  await cat.locator('.stage-current[data-stage="flow"]').waitFor();
+  assert.equal(await cat.locator('.stage-done[data-stage="discovery"]').count(), 1, "前一個階段打勾");
 
   // 訪客試用：不用帳號就能作答；看不到同學的答案；管理員只看到人數
   console.log("…訪客試用");

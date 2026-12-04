@@ -26,6 +26,7 @@ outcomes:
 
 steps:
   - id: list-states
+    stage: wireframe
     type: text
     title: 列出「我的請假紀錄」頁的所有狀態
     prompt: |
@@ -63,6 +64,7 @@ steps:
       - 有想到被退回或已取消的紀錄怎麼顯示
 
   - id: to-tests
+    stage: acceptance
     type: text
     title: 把狀態翻成測試案例
     prompt: |
@@ -93,6 +95,7 @@ steps:
       - 「就應該」寫出具體看到什麼，而不只是「正常顯示」
 
   - id: permission
+    stage: logic
     type: choice
     title: 權限要做到哪裡
     prompt: 一般員工不能核准假單。哪一種做法才算真的做到？
@@ -115,6 +118,7 @@ steps:
         why: 權限不是提醒，是不允許。
 
   - id: review
+    stage: ui
     type: review
     title: 審查 AI 的測試報告
     prompt: |
@@ -157,6 +161,7 @@ steps:
         why: 字型是視覺樣式，最後再調，和這一頁做得對不對無關。
 
   - id: prompt
+    stage: acceptance
     type: text
     title: 固定要給 AI 的「狀態清單」指令
     prompt: |

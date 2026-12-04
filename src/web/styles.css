@@ -308,3 +308,50 @@ button.danger { background: var(--red); border-color: var(--red); color: #fff; }
 .unit-head h2 { margin: 0; font-size: 1.25rem; }
 .unit-head p { margin: 0.2rem 0 0; }
 .unit[data-unit="ux"] .unit-head { border-left-color: var(--amber); }
+
+/* 開發流程圖 */
+.stage-map { margin: 0 0 1.2rem; padding: 0.8rem 0.9rem 0.6rem; background: var(--bg); border: 1px solid var(--line); border-radius: var(--radius); }
+.stage-map ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35rem; counter-reset: none; }
+.stage { position: relative; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 0.2rem; padding: 0.45rem 0.25rem 0.4rem; border-radius: 8px; font-size: 0.8rem; line-height: 1.35; color: var(--muted); background: var(--card); border: 1px solid var(--line); }
+.stage:not(:last-child)::after { content: "→"; position: absolute; right: -0.5rem; top: 0.75rem; font-size: 0.75rem; color: #a7b0b8; z-index: 1; }
+.stage-ux { border-top: 3px solid var(--amber); }
+.stage[data-stage="acceptance"] { border-top: 3px dashed var(--accent); }
+.stage-dot { width: 1.6rem; height: 1.6rem; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.8rem; background: var(--line); color: var(--ink); }
+.stage-title { font-weight: 600; }
+.stage-done .stage-dot { background: var(--green-soft); color: var(--green); }
+.stage-current { background: var(--accent); border-color: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(47, 111, 94, 0.35); }
+.stage-current .stage-dot { background: #fff; color: var(--accent); }
+.stage-here { font-size: 0.72rem; font-weight: 700; padding: 0 0.4rem; border-radius: 999px; background: #f06a4f; color: #fff; }
+.stage-covered { border: 2px solid var(--accent); color: var(--ink); }
+.stage-tdd { font-size: 0.68rem; padding: 0 0.3rem; border-radius: 4px; background: var(--line); color: var(--ink); }
+.stage-tdd.tdd-best { background: var(--green-soft); color: var(--green); font-weight: 700; }
+.stage-tdd.tdd-bridge { background: var(--accent-soft); color: var(--accent); }
+.stage-current .stage-tdd { background: rgba(255, 255, 255, 0.85); }
+.stage-map figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.3rem 1rem; margin-top: 0.55rem; font-size: 0.85rem; color: var(--muted); }
+.stage-legend-ux::before { content: ""; display: inline-block; width: 1.4rem; height: 3px; background: var(--amber); vertical-align: 0.25rem; margin-right: 0.4rem; }
+.stage-section h2 { font-size: 1.05rem; margin: 1.2rem 0 0.5rem; }
+
+/* 窄螢幕：改成直的流程 */
+@media (max-width: 760px) {
+  .stage-map ol { grid-template-columns: 1fr; gap: 0.3rem; }
+  .stage { flex-direction: row; justify-content: flex-start; text-align: left; flex-wrap: wrap; padding: 0.35rem 0.6rem; }
+  .stage:not(:last-child)::after { content: "↓"; right: auto; left: 1.05rem; top: auto; bottom: -0.75rem; }
+}
+
+/* 手機：名稱變長了，上方列不要擠成直的 */
+.brand, .topnav a, .topnav .signout { white-space: nowrap; }
+@media (max-width: 480px) {
+  .topbar { padding: 0.7rem 0.8rem; gap: 0.5rem; align-items: center; }
+  .brand { font-size: 1rem; letter-spacing: 0; }
+  .brand::before { margin-right: 1.2rem; }
+  .topnav { gap: 0.55rem; }
+  .topnav a { font-size: 0.85rem; }
+  .topbar .topnav .signout { padding: 0.15rem 0.5rem; font-size: 0.8rem; }
+  /* 流程圖縮小：只留標題，TDD 標籤只在目前的階段顯示 */
+  .stage-map { padding: 0.55rem 0.6rem 0.45rem; }
+  .stage { padding: 0.2rem 0.5rem; gap: 0.35rem; font-size: 0.78rem; }
+  .stage-dot { width: 1.3rem; height: 1.3rem; font-size: 0.72rem; }
+  .stage:not(.stage-current) .stage-tdd { display: none; }
+  .stage:not(:last-child)::after { display: none; }
+  .stage-legend-ux { display: none; }
+}

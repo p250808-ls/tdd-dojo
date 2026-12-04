@@ -26,6 +26,7 @@ outcomes:
 
 steps:
   - id: who
+    stage: discovery
     type: text
     title: 誰用？要完成什麼事？
     prompt: |
@@ -57,6 +58,7 @@ steps:
       - 寫的是「要完成的事」，不是畫面長相（顏色、按鈕位置）
 
   - id: order
+    stage: flow
     type: order
     title: 員工申請特休的流程
     prompt: 排出員工申請特休，從進入系統到完成的步驟（最先發生的放最上面）。
@@ -94,6 +96,7 @@ steps:
       - **結尾**：告訴他結果（送出了、接下來會發生什麼）
 
   - id: missing
+    stage: flow
     type: choice
     multiple: true
     title: 流程裡容易漏掉的地方
@@ -117,6 +120,7 @@ steps:
         why: 這是 UI（視覺樣式），改起來很便宜，可以最後再調。現在先把流程定下來。
 
   - id: gwt
+    stage: acceptance
     type: text
     title: 把流程翻成驗收條件
     prompt: |

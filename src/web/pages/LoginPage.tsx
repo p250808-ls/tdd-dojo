@@ -30,9 +30,10 @@ export function LoginPage({
 
   return (
     <div className="login-page">
-      <h1>用 TDD 的方式思考，再交給 AI 實作</h1>
+      <h1>先想清楚什麼是對的，再交給 AI 實作</h1>
       <p className="muted">
-        每一題都是一段真實的需求：找出要驗證的行為、排出測試順序、下指令給 AI、檢查 AI 的成果。不用寫程式，練的是思考。
+        學會 vibe coding 的整套思考：需求探索 → 使用者流程 → 驗收條件 → 用 TDD 指揮 AI 寫程式 → 畫面 → 美化。
+        每一題都是一段真實的需求，不用寫程式，練的是每一步要決定什麼、交給 AI 什麼。
       </p>
       {dev ? (
         <form

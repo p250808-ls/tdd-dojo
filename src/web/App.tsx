@@ -26,9 +26,9 @@ export function App() {
     <>
       <header className="topbar">
         <a href={hrefFor({ page: "list" })} className="brand">
-          TDD 道場
+          Vibe Coding 道場
         </a>
-        <span className="tagline">拆需求、寫測試、指揮 AI</span>
+        <span className="tagline">從需求到畫面，學會指揮 AI 開發</span>
         <nav className="topnav">
           <a href={hrefFor({ page: "about" })}>關於</a>
           <a href={hrefFor({ page: "help" })}>說明</a>

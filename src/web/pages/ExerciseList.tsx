@@ -29,8 +29,8 @@ export function ExerciseList({ progress, name, guest }: { progress: Progress; na
       <section className="intro">
         <h1>{name}，今天練哪一題？</h1>
         <p>
-          每一題都是一段真實的需求。你要找出要驗證的行為、排出測試的順序、下指令給 AI，
-          再檢查 AI 交回來的成果。不用寫程式，練的是思考。
+          每一題都是一段真實的需求。你要想清楚使用者要完成什麼、把它寫成測試案例、一步一步下指令給 AI，
+          再檢查 AI 交回來的成果。不用寫程式，練的是思考。作答時上方的流程圖會告訴你，這一步在整個開發流程的哪裡。
         </p>
         {guest && (
           <p className="guest-note">

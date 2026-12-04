@@ -25,6 +25,7 @@ outcomes:
 
 steps:
   - id: review
+    stage: ui
     type: review
     title: 驗收 AI 做的畫面
     prompt: |
@@ -76,6 +77,7 @@ steps:
         why: 這是可以晚點調的樣式問題，不影響流程是否正確。記下來，但不是這次驗收的重點。
 
   - id: priority
+    stage: ui
     type: order
     title: 先修什麼
     prompt: 排出請 AI 修正的優先順序（最先修的放最上面）。
@@ -110,6 +112,7 @@ steps:
       樣式問題可以放到最後，一次統一調整。
 
   - id: fix-prompt
+    stage: acceptance
     type: text
     title: 寫給 AI 的修正指令
     prompt: |
@@ -131,6 +134,7 @@ steps:
       - 說明顏色這次先不要動
 
   - id: next-time
+    stage: acceptance
     type: text
     title: 下次的需求要多寫什麼
     prompt: |

@@ -1,5 +1,6 @@
 id: room-booking
 version: 2
+stage: logic
 title: 會議室預約衝突
 level: 2
 minutes: 35

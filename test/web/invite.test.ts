@@ -9,4 +9,11 @@ describe("inviteMessage 邀請訊息", () => {
     expect(text).toContain("用 Google 帳號登入");
     expect(text).toContain("不用寫程式");
   });
+
+  it("用新的網站名稱「Vibe Coding 道場」，並說明會練到整套流程", () => {
+    const text = inviteMessage("https://dojo.example.com/", "cat@example.com");
+    expect(text).toContain("Vibe Coding 道場");
+    expect(text).not.toContain("TDD 道場");
+    expect(text).toContain("從畫面到測試");
+  });
 });

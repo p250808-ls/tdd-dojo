@@ -1,5 +1,6 @@
 id: legacy-shipping
 version: 1
+stage: logic
 title: 舊的運費計算要加新規則
 level: 2
 minutes: 30

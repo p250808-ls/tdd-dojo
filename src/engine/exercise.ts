@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { STAGE_IDS } from "./stages.js";
 
 z.config(z.locales.zhTW());
 
@@ -14,10 +15,14 @@ const option = z.strictObject({
   why: z.string(),
 });
 
+/** 開發流程的階段（見 stages.ts），作答時畫面上方的流程圖會標出來 */
+const stage = z.enum(STAGE_IDS).optional();
+
 const stepBase = {
   id,
   title: text,
   prompt: text,
+  stage,
 };
 
 const textStep = z.strictObject({
@@ -67,6 +72,8 @@ export type Unit = (typeof UNITS)[number];
 const exerciseSchema = z.strictObject({
   id,
   unit: z.enum(UNITS).optional(),
+  /** 整題的階段（步驟沒標時用這個） */
+  stage,
   version: z.int().min(1),
   title: text,
   level: z.int().min(1).max(3),

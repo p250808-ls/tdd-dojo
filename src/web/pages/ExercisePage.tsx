@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { ApiError, type PublicExercise, api } from "../api.js";
 import { Markdown } from "../Markdown.js";
+import { StageMap } from "../StageMap.js";
+import type { StageId } from "../../engine/stages.js";
 import { type Attempt, type ExerciseRef, type Progress, currentStepIndex, latestAttempt } from "../../engine/progress.js";
 import { initialAnswer, isReady } from "../steps/answers.js";
 import { StepFeedbackView } from "../steps/StepFeedbackView.js";
@@ -84,6 +86,12 @@ function Intro({
           ))}
         </ul>
       </section>
+      {coveredStages(exercise).length > 0 && (
+        <section className="stage-section">
+          <h2>這題在整個開發流程的位置</h2>
+          <StageMap covered={coveredStages(exercise)} />
+        </section>
+      )}
       <UnitIntro unit={exercise.unit ?? "tdd"} open={beginner} />
       <div className="requirement">
         <h2>需求</h2>
@@ -191,6 +199,7 @@ function Workspace({
         </aside>
 
         <section className="step-card" data-step={step.id}>
+          {(step.stage ?? exercise.stage) && <StageMap current={step.stage ?? exercise.stage} />}
           <div className="step-label">
             第 {viewIndex + 1} 步／共 {exercise.steps.length} 步
           </div>
@@ -326,4 +335,10 @@ function UnitIntro({ unit, open }: { unit: "tdd" | "ux"; open: boolean }) {
       <Markdown>{state.data.markdown}</Markdown>
     </details>
   );
+}
+
+/** 這題會練到的階段：每一步標的階段，沒標就用整題的 */
+function coveredStages(exercise: PublicExercise): StageId[] {
+  const ids = exercise.steps.map((s) => s.stage ?? exercise.stage).filter((id): id is StageId => id !== undefined);
+  return [...new Set(ids)];
 }

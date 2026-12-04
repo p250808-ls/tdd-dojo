@@ -26,6 +26,7 @@ outcomes:
 
 steps:
   - id: tdd-fit
+    stage: logic
     type: choice
     multiple: true
     title: 哪些最適合用 TDD？
@@ -53,6 +54,7 @@ steps:
         why: 把間距寫死在測試裡，每次調整樣式都要改測試，保護不了任何重要的行為。
 
   - id: interaction
+    stage: ui
     type: choice
     title: 畫面互動怎麼確認
     prompt: 「沒填日期時『下一步』不能按」這種畫面互動，最實際的做法是？
@@ -75,6 +77,7 @@ steps:
         why: 後端擋住只能防止錯誤資料，使用者還是會卡在一個看不懂的錯誤裡。關鍵流程的體驗也要確認。
 
   - id: style
+    stage: polish
     type: choice
     title: 視覺樣式怎麼保持一致
     prompt: 系統有 10 個頁面，你希望按鈕、輸入框、顏色在每一頁都一致。最好的做法是？
@@ -93,6 +96,7 @@ steps:
         why: 10 頁會有 10 種按鈕，最後要一頁一頁改。一開始就用共用元件最省事。
 
   - id: workdays-cases
+    stage: logic
     type: text
     title: 把「只算上班日」寫成測試案例
     prompt: |
@@ -127,6 +131,7 @@ steps:
       - 有想到國定假日、補班或半天這類要問的問題
 
   - id: review
+    stage: logic
     type: review
     title: 審查 AI 的測試報告
     prompt: |

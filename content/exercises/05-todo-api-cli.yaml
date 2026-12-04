@@ -1,5 +1,6 @@
 id: todo-api-cli
 version: 2
+stage: logic
 title: 待辦清單 API（CLI 實戰）
 level: 3
 minutes: 40
