@@ -4,7 +4,7 @@ import { loadExercises } from "../engine/index.js";
 import { createApp } from "./app.js";
 import { firebaseVerifier } from "./auth.js";
 import { createDb } from "./db.js";
-import { emailList, exercisesDir, guidePath, introPath, serveWithWeb } from "./serve.js";
+import { emailList, exercisesDir, guidePath, introPath, serveWithWeb, switchOn } from "./serve.js";
 import { createStore } from "./store.js";
 
 const required = ["DATABASE_URL", "FIREBASE_API_KEY", "FIREBASE_AUTH_DOMAIN", "FIREBASE_PROJECT_ID"] as const;
@@ -25,6 +25,9 @@ if (backupToken && backupToken.length < 24) {
 }
 if (!backupToken) console.warn("提醒：沒有設定 BACKUP_TOKEN，每週自動備份不會運作");
 
+// 訪客試用（Firebase 匿名登入）：ALLOW_GUESTS=true 才開放
+const allowGuests = switchOn(process.env.ALLOW_GUESTS);
+
 const exercises = await loadExercises(exercisesDir);
 const intro = await readFile(introPath, "utf8");
 const guide = await readFile(guidePath, "utf8");
@@ -33,6 +36,7 @@ const app = createApp({
   intro,
   guide,
   backupToken,
+  allowGuests,
   store: createStore(createDb(env.DATABASE_URL)),
   verifyToken: firebaseVerifier(env.FIREBASE_PROJECT_ID),
   adminEmails,
@@ -42,7 +46,8 @@ const app = createApp({
       authDomain: env.FIREBASE_AUTH_DOMAIN,
       projectId: env.FIREBASE_PROJECT_ID,
     },
+    guest: allowGuests,
   },
 });
 
-serveWithWeb(app, `${exercises.length} 題，管理員 ${adminEmails.length} 人`);
+serveWithWeb(app, `${exercises.length} 題，管理員 ${adminEmails.length} 人，訪客試用${allowGuests ? "開放" : "關閉"}`);

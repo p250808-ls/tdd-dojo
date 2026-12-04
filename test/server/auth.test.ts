@@ -45,4 +45,14 @@ describe("firebaseVerifier 驗證 Firebase 的 ID token", () => {
   ])("%s → AuthError", async (_name, makeToken) => {
     await expect(verify(await makeToken())).rejects.toBeInstanceOf(AuthError);
   });
+
+  it("匿名登入（訪客）→ 標成訪客，給一個不會和真的 Email 重複的代號", async () => {
+    const token = await sign({ email_verified: undefined, firebase: { sign_in_provider: "anonymous" } });
+    expect(await verify(token)).toEqual({ uid: "uid-1", email: "uid-1@guest.invalid", name: "訪客", guest: true });
+  });
+
+  it("匿名登入的 token 也要是這個專案的", async () => {
+    const token = await sign({ firebase: { sign_in_provider: "anonymous" } }, { project: "other-project" });
+    await expect(verify(token)).rejects.toBeInstanceOf(AuthError);
+  });
 });

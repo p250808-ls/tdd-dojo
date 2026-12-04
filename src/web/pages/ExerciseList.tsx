@@ -5,7 +5,7 @@ import { hrefFor } from "../useRoute.js";
 
 const LEVELS = ["", "入門", "進階", "挑戰"];
 
-export function ExerciseList({ progress, name }: { progress: Progress; name: string }) {
+export function ExerciseList({ progress, name, guest }: { progress: Progress; name: string; guest: boolean }) {
   const state = useAsync(api.exercises, []);
   if (state.status === "loading") return <p className="muted">載入中…</p>;
   if (state.status === "error") return <p className="error">{state.error.message}</p>;
@@ -18,6 +18,11 @@ export function ExerciseList({ progress, name }: { progress: Progress; name: str
           每一題都是一段真實的需求。你要找出要驗證的行為、排出測試的順序、下指令給 AI，
           再檢查 AI 交回來的成果。不用寫程式，練的是思考。
         </p>
+        {guest && (
+          <p className="guest-note">
+            你正在以<strong>訪客</strong>身分試用：所有題目都能作答，作答會保留在這個瀏覽器（換瀏覽器或按「結束試用」就看不到了）。為了保護同學的隱私，訪客看不到其他人的答案。
+          </p>
+        )}
         <Guide open={!progress.attempts.some((a) => a.status === "submitted")} />
       </section>
       <ul className="cards">

@@ -37,6 +37,8 @@ export interface AppOptions {
   guide: string;
   /** 自動備份用的密碼（Railway 的 BACKUP_TOKEN）；沒設定就不開放 /api/backup */
   backupToken?: string;
+  /** 開放訪客試用（Firebase 匿名登入，不用白名單）；訪客看不到同學的答案 */
+  allowGuests?: boolean;
 }
 
 interface Me {
@@ -44,6 +46,7 @@ interface Me {
   email: string;
   name: string;
   isAdmin: boolean;
+  isGuest: boolean;
 }
 
 type Env = { Variables: { me: Me } };
@@ -93,7 +96,7 @@ export function createApp(options: AppOptions): Hono<Env> {
     return sendBackup(c, await store.exportAll());
   });
 
-  // 以下都要登入，而且在白名單（或是管理員）
+  // 以下都要登入，而且在白名單（或是管理員、開放時的訪客）
   app.use("/api/*", async (c, next) => {
     const token = c.req.header("authorization")?.match(/^Bearer (.+)$/)?.[1];
     if (!token) return c.json({ error: "請先登入" }, 401);
@@ -104,12 +107,14 @@ export function createApp(options: AppOptions): Hono<Env> {
       if (error instanceof AuthError) return c.json({ error: error.message }, 401);
       throw error;
     }
-    const isAdmin = admins.has(user.email);
-    if (!isAdmin && !(await store.isAllowed(user.email))) {
+    const isGuest = user.guest === true;
+    const isAdmin = !isGuest && admins.has(user.email);
+    if (isGuest && !options.allowGuests) return c.json({ error: "目前不開放訪客試用" }, 403);
+    if (!isGuest && !isAdmin && !(await store.isAllowed(user.email))) {
       return c.json({ error: "尚未開通，請聯絡管理員" }, 403);
     }
     const userId = await store.login(user);
-    c.set("me", { userId, email: user.email, name: user.name, isAdmin });
+    c.set("me", { userId, email: user.email, name: user.name, isAdmin, isGuest });
     await next();
   });
 
@@ -118,8 +123,8 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.get("/api/intro", (c) => c.json({ markdown: options.intro }));
 
   app.get("/api/me", (c) => {
-    const { email, name, isAdmin } = c.get("me");
-    return c.json({ email, name, isAdmin });
+    const { email, name, isAdmin, isGuest } = c.get("me");
+    return c.json(isGuest ? { email, name, isAdmin, isGuest } : { email, name, isAdmin });
   });
 
   app.get("/api/exercises", (c) =>
@@ -149,7 +154,8 @@ export function createApp(options: AppOptions): Hono<Env> {
   app.get("/api/exercises/:id/peers", async (c) => {
     const exercise = byId.get(c.req.param("id"));
     if (!exercise) return c.json({ error: "找不到這題" }, 404);
-    const { userId } = c.get("me");
+    const { userId, isGuest } = c.get("me");
+    if (isGuest) return c.json({ error: "訪客看不到其他同學的答案（保護同學的隱私）" }, 403);
     if (!(await store.hasSubmitted(userId, exercise.id))) {
       return c.json({ error: "交卷後才看得到別人的答案" }, 403);
     }
@@ -237,7 +243,7 @@ export function createApp(options: AppOptions): Hono<Env> {
       return { name: u.name, email: u.email, lastLoginAt: u.lastLoginAt, allowed: isAdmin || allowed.has(u.email), isAdmin, statuses };
     });
     const exercises = options.exercises.map((e) => ({ id: e.id, title: e.title, stepCount: e.steps.length }));
-    return c.json({ exercises, people });
+    return c.json({ exercises, people, guests: await store.guestCount() });
   });
 
   app.all("/api/*", (c) => c.json({ error: "找不到" }, 404));

@@ -1,21 +1,32 @@
 import { useState } from "react";
 
-export function LoginPage({ dev, onSignIn }: { dev: boolean; onSignIn: (devEmail?: string) => Promise<void> }) {
+export function LoginPage({
+  dev,
+  onSignIn,
+  onGuest,
+}: {
+  dev: boolean;
+  onSignIn: (devEmail?: string) => Promise<void>;
+  /** 開放訪客試用時才有 */
+  onGuest?: () => Promise<void>;
+}) {
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const signIn = async (devEmail?: string) => {
+  const run = async (action: () => Promise<void>) => {
     setBusy(true);
     setError(null);
     try {
-      await onSignIn(devEmail);
+      await action();
     } catch (e) {
       setError((e as Error).message || "登入失敗，請再試一次");
     } finally {
       setBusy(false);
     }
   };
+
+  const signIn = (devEmail?: string) => run(() => onSignIn(devEmail));
 
   return (
     <div className="login-page">
@@ -46,6 +57,18 @@ export function LoginPage({ dev, onSignIn }: { dev: boolean; onSignIn: (devEmail
       )}
       {error && <p className="error">{error}</p>}
       <p className="muted small">只有開通的帳號能使用。網站只會記下你的 Email 和 Google 名稱。</p>
+      {onGuest && (
+        <div className="guest-login">
+          <p>
+            <strong>沒有帳號，想先看看？</strong>
+            <br />
+            用訪客身分試用：不用登入，所有題目都能作答。作答只保留在這個瀏覽器，看不到其他同學的答案。
+          </p>
+          <button type="button" disabled={busy} onClick={() => void run(onGuest)}>
+            以訪客身分試用
+          </button>
+        </div>
+      )}
       <p className="small">
         登入有問題？<a href="#/help">看使用說明與常見問題</a>
       </p>

@@ -19,6 +19,8 @@ export interface Me {
   email: string;
   name: string;
   isAdmin: boolean;
+  /** 訪客試用（匿名登入） */
+  isGuest?: boolean;
 }
 
 export interface AllowedEmail {
@@ -37,6 +39,8 @@ export interface AdminProgress {
     isAdmin: boolean;
     statuses: Record<string, ExerciseStatus>;
   }[];
+  /** 試用過的訪客人數（訪客不列在表裡） */
+  guests: number;
 }
 
 export type { Attempt, PeerView, Progress, PublicExercise, StepFeedback };

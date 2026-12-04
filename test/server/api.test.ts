@@ -32,8 +32,10 @@ const testDb = useTestDb();
 let app: ReturnType<typeof createApp>;
 
 // 測試用的登入：token 寫成 "good:<email>:<name>"
+// 訪客（匿名登入）寫成 "guest:<uid>"
 const verifyToken: VerifyToken = async (token) => {
   const [kind, email, name] = token.split(":");
+  if (kind === "guest" && email) return { uid: email, email: `${email}@guest.invalid`, name: "訪客", guest: true };
   if (kind !== "good" || !email || !name) throw new AuthError("登入已失效，請重新登入");
   return { uid: `uid-${email}`, email, name };
 };
@@ -41,12 +43,10 @@ const AMY = "good:amy@example.com:Amy";
 const BOB = "good:bob@example.com:Bob";
 const ADMIN = "good:boss@example.com:Boss";
 
-beforeEach(async () => {
-  await testDb.db().insertInto("allowed_emails").values([
-    { email: "amy@example.com", added_by: "test" },
-    { email: "bob@example.com", added_by: "test" },
-  ]).execute();
-  app = createApp({
+const GUEST = "guest:g1";
+
+function makeApp(extra: { allowGuests?: boolean } = {}) {
+  return createApp({
     exercises,
     store: createStore(testDb.db()),
     verifyToken,
@@ -56,7 +56,16 @@ beforeEach(async () => {
     intro: "# 什麼是 TDD",
     guide: "# 使用說明",
     backupToken: "secret-backup-token-0123456789",
+    ...extra,
   });
+}
+
+beforeEach(async () => {
+  await testDb.db().insertInto("allowed_emails").values([
+    { email: "amy@example.com", added_by: "test" },
+    { email: "bob@example.com", added_by: "test" },
+  ]).execute();
+  app = makeApp();
 });
 
 function call(method: string, path: string, options: { token?: string | null; body?: unknown } = {}) {
@@ -128,6 +137,53 @@ describe("登入與白名單", () => {
   it("GET /api/me：白名單的人可以進來；ADMIN_EMAILS 的人不用列在白名單", async () => {
     expect(await (await get("/api/me")).json()).toEqual({ email: "amy@example.com", name: "Amy", isAdmin: false });
     expect(await (await get("/api/me", ADMIN)).json()).toEqual({ email: "boss@example.com", name: "Boss", isAdmin: true });
+  });
+});
+
+describe("訪客試用（匿名登入）", () => {
+  it("沒有開放訪客 → 403，而且不建立任何資料", async () => {
+    const res = await get("/api/me", GUEST);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "目前不開放訪客試用" });
+    expect(await testDb.db().selectFrom("users").selectAll().execute()).toEqual([]);
+  });
+
+  it("開放訪客 → 不用白名單就能進來，標成訪客，不是管理員", async () => {
+    app = makeApp({ allowGuests: true });
+    const res = await get("/api/me", GUEST);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ email: "g1@guest.invalid", name: "訪客", isAdmin: false, isGuest: true });
+    expect((await get("/api/admin/progress", GUEST)).status).toBe(403);
+  });
+
+  it("訪客可以作答、交卷，紀錄留在自己的帳號", async () => {
+    app = makeApp({ allowGuests: true });
+    await finishDemo(GUEST);
+    const progress = (await (await get("/api/progress", GUEST)).json()) as { attempts: { status: string; score: number }[] };
+    expect(progress.attempts).toMatchObject([{ status: "submitted", score: 100 }]);
+  });
+
+  it("保護同學隱私：訪客看不到別人的答案，同學也看不到訪客的答案", async () => {
+    app = makeApp({ allowGuests: true });
+    await finishDemo(BOB, "Bob 的答案");
+    await finishDemo(GUEST, "訪客的答案");
+    const res = await get("/api/exercises/demo/peers", GUEST);
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual({ error: "訪客看不到其他同學的答案（保護同學的隱私）" });
+    await finishDemo(AMY);
+    const view = (await (await get("/api/exercises/demo/peers")).json()) as { people: { name: string }[]; stats: unknown };
+    expect(view.people.map((p) => p.name)).toEqual(["Bob"]);
+    expect(view.stats).toEqual({ c: { count: 1, average: 1 } });
+  });
+
+  it("管理員的進度表不列訪客，只顯示有幾位訪客試用過", async () => {
+    app = makeApp({ allowGuests: true });
+    await get("/api/me", GUEST);
+    await get("/api/me", "guest:g2");
+    await get("/api/me");
+    const body = (await (await get("/api/admin/progress", ADMIN)).json()) as { people: { name: string }[]; guests: number };
+    expect(body.people.map((p) => p.name)).toEqual(["Amy", "Boss"]);
+    expect(body.guests).toBe(2);
   });
 });
 

@@ -28,3 +28,8 @@ export function emailList(value: string | undefined): string[] {
     .map((e) => e.trim().toLowerCase())
     .filter(Boolean);
 }
+
+/** 開關型的變數：true／1／on／yes 是開，其他（包括沒設定）都是關 */
+export function switchOn(value: string | undefined): boolean {
+  return ["true", "1", "on", "yes"].includes((value ?? "").trim().toLowerCase());
+}

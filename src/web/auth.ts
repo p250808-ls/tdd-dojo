@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
 
 /** 後端 GET /api/config 給的登入設定：正式環境用 Firebase，開發模式輸入 Email 就能登入 */
-export type AuthConfig = { firebase: { apiKey: string; authDomain: string; projectId: string } } | { dev: true };
+export type AuthConfig = (
+  | { firebase: { apiKey: string; authDomain: string; projectId: string } }
+  | { dev: true }
+) & {
+  /** 開放訪客試用（匿名登入） */
+  guest?: boolean;
+};
 
 export interface Session {
   /** 每次呼叫 API 前取得 token（Firebase 會自動更新快過期的 token） */
@@ -12,10 +18,17 @@ export interface Session {
 export type AuthState =
   | { status: "loading" }
   | { status: "error"; message: string }
-  | { status: "signed_out"; dev: boolean; signIn: (devEmail?: string) => Promise<void> }
+  | {
+      status: "signed_out";
+      dev: boolean;
+      signIn: (devEmail?: string) => Promise<void>;
+      /** 開放訪客試用時才有 */
+      signInAsGuest?: () => Promise<void>;
+    }
   | { status: "signed_in"; session: Session };
 
 const DEV_KEY = "tdd-dojo:dev-email";
+const DEV_GUEST_KEY = "tdd-dojo:dev-guest";
 
 export function useAuth(): AuthState {
   const [state, setState] = useState<AuthState>({ status: "loading" });
@@ -29,9 +42,9 @@ export function useAuth(): AuthState {
       const config = (await res.json()) as AuthConfig;
       if (!alive) return;
       if ("dev" in config) {
-        unsubscribe = setupDev(setState);
+        unsubscribe = setupDev(setState, config.guest === true);
       } else {
-        unsubscribe = await setupFirebase(config.firebase, setState);
+        unsubscribe = await setupFirebase(config.firebase, setState, config.guest === true);
       }
     })().catch((e: Error) => alive && setState({ status: "error", message: e.message }));
     return () => {
@@ -43,17 +56,19 @@ export function useAuth(): AuthState {
   return state;
 }
 
-/** 開發模式：Email 存在 sessionStorage，token 是「dev:<email>」 */
-function setupDev(setState: (s: AuthState) => void): () => void {
+/** 開發模式：Email 存在 sessionStorage，token 是「dev:<email>」；訪客是「dev-guest:<代號>」 */
+function setupDev(setState: (s: AuthState) => void, guest: boolean): () => void {
   const show = () => {
     const email = sessionStorage.getItem(DEV_KEY);
-    if (email) {
+    const guestId = sessionStorage.getItem(DEV_GUEST_KEY);
+    if (email || guestId) {
       setState({
         status: "signed_in",
         session: {
-          token: async () => `dev:${email}`,
+          token: async () => (email ? `dev:${email}` : `dev-guest:${guestId}`),
           signOut: async () => {
             sessionStorage.removeItem(DEV_KEY);
+            sessionStorage.removeItem(DEV_GUEST_KEY);
             show();
           },
         },
@@ -66,6 +81,12 @@ function setupDev(setState: (s: AuthState) => void): () => void {
           if (devEmail) sessionStorage.setItem(DEV_KEY, devEmail.trim());
           show();
         },
+        signInAsGuest: guest
+          ? async () => {
+              sessionStorage.setItem(DEV_GUEST_KEY, crypto.randomUUID());
+              show();
+            }
+          : undefined,
       });
     }
   };
@@ -76,6 +97,7 @@ function setupDev(setState: (s: AuthState) => void): () => void {
 async function setupFirebase(
   options: { apiKey: string; authDomain: string; projectId: string },
   setState: (s: AuthState) => void,
+  guest: boolean,
 ): Promise<() => void> {
   const { initializeApp } = await import("firebase/app");
   const auth = await import("firebase/auth");
@@ -100,6 +122,12 @@ async function setupFirebase(
     }
   };
 
+  const signInAsGuest = guest
+    ? async () => {
+        await auth.signInAnonymously(firebaseAuth);
+      }
+    : undefined;
+
   await auth.getRedirectResult(firebaseAuth).catch(() => null);
   return auth.onAuthStateChanged(firebaseAuth, (user) => {
     if (user) {
@@ -108,7 +136,7 @@ async function setupFirebase(
         session: { token: () => user.getIdToken(), signOut: () => auth.signOut(firebaseAuth) },
       });
     } else {
-      setState({ status: "signed_out", dev: false, signIn });
+      setState({ status: "signed_out", dev: false, signIn, signInAsGuest });
     }
   });
 }

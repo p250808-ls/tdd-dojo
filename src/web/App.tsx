@@ -28,21 +28,22 @@ export function App() {
         <nav className="topnav">
           <a href={hrefFor({ page: "help" })}>說明</a>
           {session && me?.isAdmin && <a href={hrefFor({ page: "admin" })}>管理</a>}
-          {session && <SignOutButton session={session} />}
+          {session && me?.isGuest && <span className="guest-badge">訪客試用中</span>}
+          {session && <SignOutButton session={session} guest={me?.isGuest === true} />}
         </nav>
       </header>
       <main>
         {auth.status === "loading" && <p className="muted">載入中…</p>}
         {auth.status === "error" && <p className="error">{auth.message}</p>}
         {help && auth.status !== "loading" && <HelpPage signedIn={session !== null} />}
-        {!help && auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} />}
+        {!help && auth.status === "signed_out" && <LoginPage dev={auth.dev} onSignIn={auth.signIn} onGuest={auth.signInAsGuest} />}
         {!help && session && <SignedIn session={session} onMe={setMe} />}
       </main>
     </>
   );
 }
 
-function SignOutButton({ session }: { session: Session }) {
+function SignOutButton({ session, guest }: { session: Session; guest: boolean }) {
   const [busy, setBusy] = useState(false);
   return (
     <button
@@ -50,11 +51,13 @@ function SignOutButton({ session }: { session: Session }) {
       className="signout"
       disabled={busy}
       onClick={() => {
+        // 訪客登出後就找不回這個訪客身分，作答紀錄也看不到了
+        if (guest && !window.confirm("結束試用後，這次訪客的作答紀錄就看不到了。確定要結束嗎？")) return;
         setBusy(true);
         session.signOut().finally(() => setBusy(false));
       }}
     >
-      登出
+      {guest ? "結束試用" : "登出"}
     </button>
   );
 }
@@ -100,7 +103,7 @@ function Pages({ me }: { me: Me }) {
   const { progress, actions, saveStatus } = state;
   return (
     <>
-      {route.page === "list" && <ExerciseList progress={progress} name={me.name} />}
+      {route.page === "list" && <ExerciseList progress={progress} name={me.name} guest={me.isGuest === true} />}
       {route.page === "exercise" && (
         <ExercisePage key={route.id} id={route.id} progress={progress} actions={actions} saveStatus={saveStatus} />
       )}

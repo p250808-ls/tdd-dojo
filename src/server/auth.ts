@@ -5,7 +5,16 @@ export interface AuthUser {
   uid: string;
   email: string;
   name: string;
+  /** 訪客（Firebase 匿名登入）：沒有真的 Email */
+  guest?: true;
 }
+
+/** 訪客的代號用 .invalid 網域（保留給「不存在」的網域），不會和真的 Email 重複 */
+const GUEST_DOMAIN = "@guest.invalid";
+export const guestEmail = (uid: string): string => `${uid}${GUEST_DOMAIN}`;
+export const isGuestEmail = (email: string): boolean => email.endsWith(GUEST_DOMAIN);
+/** SQL like 用的樣式 */
+export const GUEST_EMAIL_PATTERN = `%${GUEST_DOMAIN}`;
 
 /** token 無效、過期或不是這個專案的 */
 export class AuthError extends Error {}
@@ -27,6 +36,10 @@ export function firebaseVerifier(projectId: string, keys?: JWTVerifyGetKey): Ver
       }));
     } catch {
       throw new AuthError("登入已失效，請重新登入");
+    }
+    const provider = (payload.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
+    if (provider === "anonymous" && payload.sub) {
+      return { uid: payload.sub, email: guestEmail(payload.sub), name: "訪客", guest: true };
     }
     const email = typeof payload.email === "string" ? payload.email.toLowerCase() : "";
     if (!payload.sub || !email || payload.email_verified !== true) {

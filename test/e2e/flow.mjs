@@ -61,12 +61,12 @@ async function login(page, email) {
   await page.getByRole("button", { name: "登入" }).click();
 }
 
-/** Bob 直接用 API 把第 1 題做完（每步交一個合格的答案） */
-async function bobFinishesExercise1() {
+/** 直接用 API 把第 1 題做完（每步交一個合格的答案）；預設是 Bob */
+async function bobFinishesExercise1(token = "dev:bob@example.com", who = "Bob") {
   const call = async (method, path, body) => {
     const res = await fetch(`${BASE}${path}`, {
       method,
-      headers: { authorization: "Bearer dev:bob@example.com", "content-type": "application/json" },
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     assert.ok(res.ok, `${method} ${path} → ${res.status}`);
@@ -76,11 +76,11 @@ async function bobFinishesExercise1() {
   const ex = await call("GET", `/api/exercises/password-strength?seed=${attempt.seed}`);
   for (const step of ex.steps) {
     const answer = {
-      text: { text: `Bob 在「${step.title}」的答案` },
+      text: { text: `${who} 在「${step.title}」的答案` },
       order: { order: step.items?.map((i) => i.id) },
       choice: { selected: [step.options?.[0]?.id] },
       review: { selected: [step.options?.[0]?.id] },
-      cli: { pasted: "Bob 貼的輸出" },
+      cli: { pasted: `${who} 貼的輸出` },
     }[step.type];
     await call("POST", `/api/attempts/${attempt.id}/steps/${step.id}/submit`, { answer });
   }
@@ -268,6 +268,32 @@ try {
   await cat.goto(`${BASE}/#/admin`);
   await cat.getByText("只有管理員可以使用這一頁").waitFor();
 
+  // 訪客試用：不用帳號就能作答；看不到同學的答案；管理員只看到人數
+  console.log("…訪客試用");
+  const guestContext = await browser.newContext({ viewport: { width: 1280, height: 860 } });
+  guestContext.setDefaultTimeout(10_000);
+  const guest = await guestContext.newPage();
+  await guest.goto(BASE);
+  await guest.getByRole("button", { name: "以訪客身分試用" }).click();
+  await guest.getByText("訪客，今天練哪一題？").waitFor();
+  await guest.getByText("訪客試用中").waitFor();
+  await guest.getByText(/你正在以訪客身分試用/).waitFor();
+  assert.equal(await guest.getByRole("link", { name: "管理" }).count(), 0, "訪客看不到管理連結");
+  await shot(guest, "11-guest-list");
+  const guestId = await guest.evaluate(() => sessionStorage.getItem("tdd-dojo:dev-guest"));
+  await bobFinishesExercise1(`dev-guest:${guestId}`, "訪客");
+  await guest.goto(`${BASE}/#/ex/password-strength/review`);
+  await guest.reload(); // 進度是用 API 交的，重新載入才看得到
+  await guest.getByText("訪客看不到其他同學的答案（保護同學的隱私）").waitFor();
+  assert.equal(await guest.getByText("Bob", { exact: false }).count(), 0, "訪客看不到 Bob 的名稱和答案");
+  await shot(guest, "12-guest-review");
+  guest.on("dialog", (d) => void d.accept());
+  await guest.getByRole("button", { name: "結束試用" }).click();
+  await guest.getByRole("button", { name: "以訪客身分試用" }).waitFor();
+  await page.reload();
+  await page.getByText("另外有 1 位訪客試用過（訪客不列在表裡）。").waitFor();
+  assert.equal(await page.locator('tr[data-email$="@guest.invalid"]').count(), 0, "進度表不列訪客");
+
   // 手機畫面
   console.log("…手機畫面");
   const phoneContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -280,7 +306,7 @@ try {
   await shot(phone, "09-phone");
 
   assert.deepEqual(errors, [], "瀏覽器裡不應該有錯誤");
-  console.log("✓ 端到端測試通過：登入、第 1 題從頭做到交卷、看到別人的答案、管理白名單");
+  console.log("✓ 端到端測試通過：登入、第 1 題從頭做到交卷、看到別人的答案、管理白名單、訪客試用");
 } finally {
   await browser?.close();
   stopServer();

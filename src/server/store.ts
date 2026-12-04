@@ -2,7 +2,7 @@ import { type Selectable, type Transaction, sql } from "kysely";
 import { z } from "zod";
 import { type Attempt, type ExerciseRef, type Progress, ProgressError, type StepRecord } from "../engine/progress.js";
 import type { StepFeedback } from "../engine/submit.js";
-import type { AuthUser } from "./auth.js";
+import { type AuthUser, GUEST_EMAIL_PATTERN } from "./auth.js";
 import type { Database, Db } from "./db.js";
 
 /** 備份檔格式不對，或資料庫不是空的 */
@@ -168,6 +168,7 @@ export function createStore(db: Db) {
         .selectAll()
         .distinctOn("user_id")
         .where("user_id", "!=", userId)
+        .where("user_id", "not in", db.selectFrom("users").select("id").where("email", "like", GUEST_EMAIL_PATTERN))
         .where("exercise_id", "=", exercise.id)
         .where("exercise_version", "=", exercise.version)
         .where("status", "=", "submitted")
@@ -216,9 +217,25 @@ export function createStore(db: Db) {
       return rows.length > 0;
     },
 
-    /** 管理：登入過的每個人和他們的作答紀錄，依名稱排列 */
+    /** 管理：試用過的訪客人數 */
+    async guestCount(): Promise<number> {
+      const row = await db
+        .selectFrom("users")
+        .select((eb) => eb.fn.countAll<string>().as("n"))
+        .where("email", "like", GUEST_EMAIL_PATTERN)
+        .executeTakeFirstOrThrow();
+      return Number(row.n);
+    },
+
+    /** 管理：登入過的每個人（不含訪客）和他們的作答紀錄，依名稱排列 */
     async everyone(): Promise<UserProgress[]> {
-      const users = await db.selectFrom("users").selectAll().orderBy("display_name").orderBy("id").execute();
+      const users = await db
+        .selectFrom("users")
+        .selectAll()
+        .where("email", "not like", GUEST_EMAIL_PATTERN)
+        .orderBy("display_name")
+        .orderBy("id")
+        .execute();
       const rows = await db.selectFrom("attempts").selectAll().where("status", "!=", "abandoned").orderBy("id").execute();
       const attempts = await withSteps(db, rows);
       return users.map((u) => ({

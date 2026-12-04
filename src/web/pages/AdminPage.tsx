@@ -145,9 +145,19 @@ function ProgressSection({ version }: { version: number }) {
 }
 
 function ProgressTable({ data }: { data: AdminProgress }) {
-  if (data.people.length === 0) return <p className="muted">還沒有人登入過。</p>;
+  const guests = data.guests > 0 && <p className="muted small">另外有 {data.guests} 位訪客試用過（訪客不列在表裡）。</p>;
+  if (data.people.length === 0) {
+    return (
+      <>
+        <p className="muted">還沒有人登入過。</p>
+        {guests}
+      </>
+    );
+  }
   return (
-    <div className="table-scroll">
+    <>
+      {guests}
+      <div className="table-scroll">
       <table className="progress-table">
         <thead>
           <tr>
@@ -179,6 +189,7 @@ function ProgressTable({ data }: { data: AdminProgress }) {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

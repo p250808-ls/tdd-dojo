@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type PeerView, type PublicStep, api } from "../api.js";
+import { ApiError, type PeerView, type PublicStep, api } from "../api.js";
 import { Markdown } from "../Markdown.js";
 import { type Progress, latestAttempt } from "../../engine/progress.js";
 import { StepFeedbackView } from "../steps/StepFeedbackView.js";
@@ -88,7 +88,11 @@ export function ReviewPage({ id, progress, actions }: { id: string; progress: Pr
 
 function PeerSummary({ peers }: { peers: AsyncState<PeerView | null> }) {
   if (peers.status === "loading") return null;
-  if (peers.status === "error") return <p className="error">別人的答案載入失敗：{peers.error.message}</p>;
+  if (peers.status === "error") {
+    // 403 是規則（例如訪客看不到同學的答案），不是錯誤
+    if (peers.error instanceof ApiError && peers.error.status === 403) return <p className="muted">{peers.error.message}</p>;
+    return <p className="error">別人的答案載入失敗：{peers.error.message}</p>;
+  }
   const people = peers.data?.people ?? [];
   if (people.length === 0) return <p className="muted">還沒有其他人交卷，之後再回來看看別人怎麼答。</p>;
   return (
