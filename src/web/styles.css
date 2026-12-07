@@ -18,6 +18,8 @@
   color: var(--ink);
   background: var(--bg);
   line-height: 1.7;
+  /* 基準字體 18px（瀏覽器預設 16px），全站用 rem 跟著放大；手機見下方 */
+  font-size: 112.5%;
 }
 
 * { box-sizing: border-box; }
@@ -43,7 +45,7 @@ button.primary:hover:not(:disabled) { filter: brightness(1.08); }
 .brand { font-weight: 800; font-size: 1.15rem; color: var(--ink); text-decoration: none; letter-spacing: 0.04em; }
 .brand::before { content: ""; display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: var(--red); box-shadow: 0.85rem 0 0 var(--green); margin-right: 1.4rem; vertical-align: 0.05rem; }
 .tagline { color: var(--muted); font-size: 0.9rem; }
-main { max-width: 1180px; margin: 0 auto; padding: 1.2rem; }
+main { max-width: 74rem; margin: 0 auto; padding: 1.2rem; }
 .back { font-size: 0.9rem; text-decoration: none; }
 
 /* 題目列表 */
@@ -354,4 +356,9 @@ button.danger { background: var(--red); border-color: var(--red); color: #fff; }
   .stage:not(.stage-current) .stage-tdd { display: none; }
   .stage:not(:last-child)::after { display: none; }
   .stage-legend-ux { display: none; }
+}
+
+/* 手機的基準字體 17px，避免一行塞太少字 */
+@media (max-width: 480px) {
+  :root { font-size: 106.25%; }
 }
